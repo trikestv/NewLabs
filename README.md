@@ -41,7 +41,7 @@ npm run build && npm run test:e2e   # scénarios complets dans Chrome
 
 Sous Windows, avec les Build Tools C++ de Microsoft : `npm run desktop:build`. L'installateur sort dans `apps/desktop/src-tauri/target/release/bundle/nsis`.
 
-Sans PC Windows : pousse le dépôt sur GitHub et crée un tag `v1.2.0`. Le workflow `.github/workflows/windows.yml` compile l'installateur et la version portable, puis les attache à la version.
+Sans PC Windows : pousse le dépôt sur GitHub et crée un tag `v1.3.0`. Le workflow `.github/workflows/windows.yml` compile l'installateur et la version portable, puis les attache à la version.
 
 Depuis Linux : installe `mingw-w64` et `nsis`, puis `sh apps/desktop/build-linux.sh`.
 
@@ -72,6 +72,7 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 - `Studio.tsx` : barre du haut, en-têtes de piste, timeline, zoom, vue d'ensemble, raccourcis, barre du bas.
 - `Clips.tsx` : clips (déplacer, étirer, fondus) et menus du clic droit. `follow()` suit la souris jusqu'au relâchement et fait défiler la vue près des bords.
 - `Panels.tsx`, `Editors.tsx` : panneau du bas. `Dialogs.tsx` : fenêtres Effets, Sons, Nouvelle piste, Raccourcis, Export.
+- `Viz.tsx` : visuel animé de chaque effet, dessiné avec les formules du moteur (`dsp/src/fx.rs`). Si une formule change là-bas, change-la aussi ici. Rien ne s'anime à l'arrêt ni si le système demande moins de mouvement.
 - `icons.tsx` : vignette et description de chaque effet et de chaque son. Un test échoue si l'un d'eux n'a pas de fiche.
 - Fondus : `fadeShape` (`packages/project-format`) et `fade` (`dsp/src/engine.rs`) doivent rester identiques.
 

@@ -138,7 +138,7 @@ function BottomBar() {
 }
 function Side() { const t = useT(); return <aside className="side" aria-label={t('Boucles', 'Loops')}><header><h2>{t('Boucles', 'Loops')}</h2><button className="ib xs" aria-label={t('Fermer les boucles', 'Close loops')} onClick={() => put({ side: null })}><X size={16} /></button></header><p className="tip">{t('Glisse une boucle sur la timeline, ou touche « Ajouter ».', 'Drag a loop onto the timeline, or tap “Add”.')}</p><LoopList /></aside>; }
 export function Studio() {
-  const t = useT(), p = useS(s => s.project), open = useS(s => s.panelOpen), side = useS(s => s.side), tk = useS(s => (s.project ? A.tr(s.project, s.track) : undefined)), [h, setH] = useState(() => Math.round(Math.min(328, innerHeight * 0.42))), d = useRef<any>(null);
+  const t = useT(), p = useS(s => s.project), open = useS(s => s.panelOpen), side = useS(s => s.side), tk = useS(s => (s.project ? A.tr(s.project, s.track) : undefined)), [h, setH] = useState(() => Math.round(Math.max(236, Math.min(300, innerHeight * 0.4)))), d = useRef<any>(null);
   // Le moteur démarre dès l'ouverture du studio (le navigateur exige un premier geste), pour que la première note sonne tout de suite.
   useEffect(() => { const go = () => { off(); void host.start().catch(() => {}); }, off = () => { for (const k of ['pointerup', 'keydown']) removeEventListener(k, go, true); }; if ((navigator as any).userActivation?.hasBeenActive) go(); else for (const k of ['pointerup', 'keydown']) addEventListener(k, go, true); return off; }, []);
   // Une liste refermée rend le clavier aux raccourcis.
