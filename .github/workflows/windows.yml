@@ -1,13 +1,29 @@
 name: Application Windows
-on: { workflow_dispatch: {}, push: { tags: ['v*'] } }
-permissions: { contents: write }
+# À chaque modification de l'appli sur main : tests, compilation, puis release avec l'installateur.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md', 'tests/**', '.github/**']
+permissions: { contents: read }
+concurrency: { group: release, cancel-in-progress: false }
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
   exe:
     runs-on: windows-latest
+    outputs: { version: '${{ steps.v.outputs.version }}' }
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - id: v
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v=$(node tools/version.mjs "${GITHUB_REF_NAME#v}"); else v=$(node tools/version.mjs --libre); fi
+          echo "version=$v" | tee -a "$GITHUB_OUTPUT"
       - run: npm install --no-audit --no-fund
       - run: npm run desktop:build
       - shell: pwsh
@@ -18,9 +34,27 @@ jobs:
           Compress-Archive portable/* out/NewLabs-portable.zip
       - uses: actions/upload-artifact@v4
         with: { name: NewLabs-Windows, path: out }
-      - if: startsWith(github.ref, 'refs/tags/')
-        env: { GH_TOKEN: '${{ github.token }}' }
-        shell: bash
-        run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "NewLabs $GITHUB_REF_NAME" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" out/NewLabs-Setup.exe out/NewLabs-portable.zip --clobber
+  release:
+    needs: [tests, exe]
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env: { GH_TOKEN: '${{ github.token }}', V: 'v${{ needs.exe.outputs.version }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with: { name: NewLabs-Windows, path: out }
+      - run: |
+          avant=$(git describe --tags --abbrev=0 "$GITHUB_SHA^" 2>/dev/null || true)
+          {
+            echo "- **NewLabs-Setup.exe** : installateur Windows"
+            echo "- **NewLabs-portable.zip** : version sans installation"
+            echo
+            echo "L'exe n'est pas signé : si Windows affiche un avertissement, clique sur « Informations complémentaires » puis « Exécuter quand même »."
+            echo
+            echo "### Modifications"
+            git log --no-merges --pretty='- %s' ${avant:+"$avant.."}"$GITHUB_SHA"
+          } > notes.md
+          gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --target "$GITHUB_SHA" --title "NewLabs ${V#v}" --notes-file notes.md
+          gh release upload "$V" out/NewLabs-Setup.exe out/NewLabs-portable.zip --clobber

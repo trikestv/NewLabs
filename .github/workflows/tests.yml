@@ -1,5 +1,5 @@
 name: Tests
-on: [push, pull_request]
+on: { push: { branches: ["**"] }, pull_request: {}, workflow_call: {} }
 jobs:
   tests:
     runs-on: ubuntu-latest

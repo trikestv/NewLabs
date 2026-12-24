@@ -2,6 +2,8 @@
 
 Studio de musique gratuit, en site web et en application Windows. Tout fonctionne sur l'appareil : pas de compte, pas de serveur, pas de publicité.
 
+**[Télécharger la dernière version pour Windows](https://github.com/trikestv/NewLabs/releases/latest)**
+
 ## Ce qui marche
 
 - **Enregistrement** : micro en 32 bits flottants, décompte, punch in/out, boucle avec une prise par passage, montage composite, mesure de latence, récupération après plantage.
@@ -41,7 +43,7 @@ npm run build && npm run test:e2e   # scénarios complets dans Chrome
 
 Sous Windows, avec les Build Tools C++ de Microsoft : `npm run desktop:build`. L'installateur sort dans `apps/desktop/src-tauri/target/release/bundle/nsis`.
 
-Sans PC Windows : pousse le dépôt sur GitHub et crée un tag `v1.3.0`. Le workflow `.github/workflows/windows.yml` compile l'installateur et la version portable, puis les attache à la version.
+Sans PC Windows : pousse sur `main`. Le workflow `.github/workflows/windows.yml` lance les tests, compile sur Windows, puis crée une release avec l'installateur et la version portable. Si la version du dépôt est déjà sortie, il prend la suivante (1.3.0 → 1.3.1). Un push qui ne touche que les `.md`, `tests/` ou `.github/` ne crée pas de release. Pour choisir un numéro : `node tools/version.mjs 1.4.0`.
 
 Depuis Linux : installe `mingw-w64` et `nsis`, puis `sh apps/desktop/build-linux.sh`.
 
