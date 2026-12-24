@@ -1,2 +1,2 @@
-import { createRoot } from 'react-dom/client'; import './fonts.css'; import './style.css'; import { App } from './App.tsx'; import { init } from './store.ts';
-void init().finally(() => createRoot(document.getElementById('root')!).render(<App />));
+import { loadDirs } from './folders.tsx'; import { createRoot } from 'react-dom/client'; import './fonts.css'; import './style.css'; import { App } from './App.tsx'; import { init } from './store.ts';
+void init().finally(() => { createRoot(document.getElementById('root')!).render(<App />); void loadDirs(); });

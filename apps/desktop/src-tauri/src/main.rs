@@ -1,6 +1,8 @@
 // Pas de console en version finale sous Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-use tauri::{ipc::{InvokeBody, Request}, AppHandle};
+mod sounds;
+use std::path::PathBuf;
+use tauri::{ipc::{InvokeBody, Request, Response}, AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
 
 /// Ouvre « Enregistrer sous » et écrit le fichier choisi. Renvoie son chemin, ou None si l'utilisateur annule.
@@ -17,10 +19,41 @@ async fn save_file(app: AppHandle, request: Request<'_>) -> Result<Option<String
     }
 }
 
+fn list(app: &AppHandle) -> Result<PathBuf, String> { Ok(app.path().app_config_dir().map_err(|e| e.to_string())?.join("dossiers.txt")) }
+/// Dossiers de sons : chemin, et vrai s'il existe encore (disque débranché, dossier déplacé…).
+fn view(dirs: &[PathBuf]) -> Vec<(String, bool)> { dirs.iter().map(|d| (d.to_string_lossy().into_owned(), d.is_dir())).collect() }
+
+#[tauri::command]
+fn sound_folders(app: AppHandle) -> Result<Vec<(String, bool)>, String> { Ok(view(&sounds::load(&list(&app)?))) }
+
+/// Demande un ou plusieurs dossiers et les ajoute à la liste.
+#[tauri::command]
+async fn add_sound_folders(app: AppHandle) -> Result<Vec<(String, bool)>, String> {
+    let f = list(&app)?; let mut dirs = sounds::load(&f);
+    if let Some(new) = app.dialog().file().blocking_pick_folders() { sounds::add(&mut dirs, new.into_iter().filter_map(|p| p.into_path().ok())); sounds::save(&f, &dirs).map_err(|e| e.to_string())?; }
+    Ok(view(&dirs))
+}
+
+/// Retire un dossier de la liste. Les fichiers ne sont pas touchés.
+#[tauri::command]
+fn remove_sound_folder(app: AppHandle, path: String) -> Result<Vec<(String, bool)>, String> {
+    let f = list(&app)?; let mut dirs = sounds::load(&f); dirs.retain(|d| d.to_string_lossy() != path.as_str()); sounds::save(&f, &dirs).map_err(|e| e.to_string())?; Ok(view(&dirs))
+}
+
+#[tauri::command]
+async fn scan_sound_folder(app: AppHandle, path: String) -> Result<Vec<(String, u64)>, String> {
+    let dirs = sounds::load(&list(&app)?); let d = dirs.into_iter().find(|d| d.to_string_lossy() == path.as_str()).ok_or("dossier inconnu")?; Ok(sounds::scan(&d))
+}
+
+#[tauri::command]
+async fn read_sound(app: AppHandle, dir: String, path: String) -> Result<Response, String> {
+    let p = sounds::resolve(&sounds::load(&list(&app)?), &dir, &path)?; std::fs::read(p).map(Response::new).map_err(|e| e.to_string())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![save_file])
+        .invoke_handler(tauri::generate_handler![save_file, sound_folders, add_sound_folders, remove_sound_folder, scan_sound_folder, read_sound])
         .run(tauri::generate_context!())
         .expect("NewLabs n'a pas pu démarrer");
 }

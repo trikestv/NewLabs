@@ -1,9 +1,9 @@
 // Logo, vignettes et descriptions courtes des pistes, effets et sons.
 import type { CSSProperties } from 'react';
 import { Activity, AudioLines, AudioWaveform, Bell, Bird, Bot, Box, Boxes, BrickWall, Cable, CassetteTape, Church, CircleDot, Cloud, Cpu, Disc3, Drum, Drumstick, EarOff, Eraser, Feather, Filter, Flame, Flashlight, FlipHorizontal2, Gauge, Gem, Grid3x3, Guitar, Hammer, Heart, Hourglass, KeyboardMusic, Layers, Lightbulb, Maximize2, Mic, MicVocal, MoveHorizontal, Mountain, Music2, Music4, Phone, Piano, Radio, Rewind, Route, Ruler, Scale, Shield, SlidersHorizontal, SlidersVertical, Sparkles, Speaker, Spline, Split, SquareStack, Star, Sun, Thermometer, Timer, ToggleRight, TrendingDown, TrendingUp, Triangle, User, Users, Volume2, Warehouse, Waves, Wind, Zap, type LucideIcon } from 'lucide-react';
-import { INST } from '@newlabs/audio-engine'; import type { Track } from '@newlabs/project-format';
+import logo from './logo.webp'; import { INST } from '@newlabs/audio-engine'; import type { Track } from '@newlabs/project-format';
 
-export const Logo = ({ s = 30 }: { s?: number }) => <svg width={s} height={s} viewBox="0 0 48 48" aria-hidden><defs><linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="4" x2="44" y1="40" y2="8"><stop stopColor="#7C5CFF" /><stop offset="1" stopColor="#22D3EE" /></linearGradient></defs><g stroke="url(#lg)" strokeWidth="4.4" strokeLinecap="round">{[[6, 9, 39], [12, 11, 37], [18, 14, 26], [24, 19, 30], [30, 23, 35], [36, 11, 37], [42, 9, 39]].map(([x, a, b]) => <path key={x} d={`M${x} ${a}V${b}`} />)}</g></svg>;
+export const Logo = ({ s = 30 }: { s?: number }) => <img src={logo} width={s} height={s} alt="" className="logo" draggable={false} />;
 export const Tile = ({ i: I, c, s = 40 }: { i: LucideIcon; c: string; s?: number }) => <span className="tile" style={{ '--t': c, width: s, height: s } as CSSProperties} aria-hidden><I size={Math.round(s * 0.5)} strokeWidth={1.75} /></span>;
 
 /** Catégories d'effets : identifiant, nom français, nom anglais, couleur de vignette. */

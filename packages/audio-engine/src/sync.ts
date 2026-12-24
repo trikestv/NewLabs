@@ -39,6 +39,7 @@ export class Syncer {
       if (!q || q.synth?.patch !== t.synth?.patch || q.kind !== t.kind) if (t.synth) { S(['inst_set', t.id, 1, t.synth.patch]); this.zones(t); }
       if (t.synth && (!q || q.synth !== t.synth)) this.inst.patches[t.synth.patch]?.p.forEach((d, i) => { const v = t.synth!.p[i] ?? d; if (!q || q.synth?.patch !== t.synth!.patch || (q.synth?.p[i] ?? d) !== v) S(['inst_param', t.id, i, v]); });
       if (t.drums && (!q || q.drums?.kit !== t.drums.kit)) { S(['inst_set', t.id, 2, t.drums.kit]); this.zones(t); } if (t.drums && q?.drums !== t.drums) t.drums.pp.forEach((v, i) => { if (!q || q.drums?.kit !== t.drums!.kit || q.drums?.pp[i] !== v) S(['inst_param', t.id, i, v]); });
+      if (t.drums) for (let i = 0; i < 12; i++) { const v = t.drums.own?.[i]?.id ?? null, w = q?.drums?.own?.[i]?.id ?? null; if (v !== w || (v && q?.drums?.kit !== t.drums.kit)) S(['drum_pad', t.id, i, v ? this.num(v) : 0]); }
       if (t.sampler && q?.sampler !== t.sampler) { if (!q) S(['inst_set', t.id, 3, 0]); t.sampler.p.forEach((v, i) => S(['inst_param', t.id, i, v])); if (!q || q.sampler?.sample !== t.sampler.sample || q.sampler?.slices !== t.sampler.slices) S(['@buf', t.sampler.slices.flat(), 'sampler_set', t.id, t.sampler.sample ? this.num(t.sampler.sample) : 0, t.sampler.slices.length]); }
       if (!q || q.fx !== t.fx) this.chain(t.id, q?.fx ?? [], t.fx);
       if (!q || q.sends !== t.sends) { S(['sends_clear', t.id]); t.sends.forEach(s => S(['send_add', t.id, s.bus, dbg(s.db)])); }

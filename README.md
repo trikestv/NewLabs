@@ -8,7 +8,7 @@ Studio de musique gratuit, en site web et en application Windows. Tout fonctionn
 
 - **Enregistrement** : micro en 32 bits flottants, décompte, punch in/out, boucle avec une prise par passage, montage composite, mesure de latence, récupération après plantage.
 - **Édition** : couper, étirer, transposer, inverser, fondus et fondus enchaînés, automation de chaque réglage, annuler/rétablir (200 étapes).
-- **Instruments** : 26 sons, 6 batteries, sampler avec découpage automatique, piano roll, séquenceur, clavier MIDI USB.
+- **Instruments** : 46 sons, 12 batteries, sons personnels sur les pads, sampler avec découpage automatique, éditeur de notes (longueur, force, pinceau, ciseaux), clavier MIDI USB, dossiers de sons dans l'application Windows.
 - **78 effets** avec réglages prêts, 144 presets modifiables, micro mono rendu stéréo, correction de justesse avec formants, sidechain, bus et envois.
 - **Mastering** : 8 styles calés en LUFS, comparaison à volume égal.
 - **Import** : WAV, MP3, OGG, FLAC, M4A, MIDI, .newlabs. **Export** : WAV, MP3, FLAC, MIDI, pistes séparées, .newlabs, plus OGG et M4A si le navigateur sait les encoder.
@@ -74,6 +74,9 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 - `Studio.tsx` : barre du haut, en-têtes de piste, timeline, zoom, vue d'ensemble, raccourcis, barre du bas.
 - `Clips.tsx` : clips (déplacer, étirer, fondus) et menus du clic droit. `follow()` suit la souris jusqu'au relâchement et fait défiler la vue près des bords.
 - `Panels.tsx`, `Editors.tsx` : panneau du bas. `Dialogs.tsx` : fenêtres Effets, Sons, Nouvelle piste, Raccourcis, Export.
+- `Roll.tsx` : éditeur de notes commun aux instruments et à la batterie. Une note de batterie dont la longueur compte porte `h: 1`, les autres sonnent en entier.
+- `folders.tsx` : dossiers de sons de l'ordinateur (application Windows). Les commandes sont dans `apps/desktop/src-tauri/src/sounds.rs`, qui refuse tout fichier hors des dossiers choisis.
+- `tools/logo/build_logo.py` : refait le logo et les icônes à partir de `tools/logo/newlabs.webp`.
 - `presets.ts` : 144 presets de chaîne et réglages prêts de chaque effet. Leur volume a été égalisé : si tu en ajoutes un, compare-le au son sans effets.
 - `Viz.tsx` : visuel animé de chaque effet, dessiné avec les formules du moteur (`dsp/src/fx.rs`). Si une formule change là-bas, change-la aussi ici. Rien ne s'anime à l'arrêt ni si le système demande moins de mouvement.
 - `icons.tsx` : vignette et description de chaque effet et de chaque son. Un test échoue si l'un d'eux n'a pas de fiche.
@@ -81,6 +84,8 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 
 ## Instruments enregistrés
 
-22 sons et 3 batteries jouent de vrais enregistrements ; les autres (808, basses synthé, pads, leads, cloches, chœur, batteries 808, trap et club) sont calculés par le moteur. Un son n'est téléchargé que s'il est utilisé, puis il reste dans le navigateur (IndexedDB). S'il est introuvable, un son de synthèse le remplace et un message l'indique.
+33 sons et les 12 batteries jouent de vrais enregistrements ; les autres (basse 808, basses synthé, pads, leads, cloches, chœur) sont calculés par le moteur. Un son n'est téléchargé que s'il est utilisé, puis il reste dans le navigateur (IndexedDB). S'il est introuvable, un son de synthèse le remplace et un message l'indique.
+
+Les kits de production et les instruments ajoutés en 1.5.0 sont fabriqués par `tools/build_kits.py`.
 
 Pour ajouter un instrument : déclare ses prises dans `tools/sounds_list.py`, lance `python3 tools/build_sounds.py <sources> <sortie>`, copie les MP3 dans `apps/web/public/sounds` et `banks.json` dans `packages/audio-engine/src`, lance `python3 tools/level_banks.py apps/web/public/sounds packages/audio-engine/src/banks.json`, puis ajoute le son À LA FIN de `PATCHES` (les projets enregistrent son numéro) et dans `bank_of` (`dsp/src/inst.rs`).
