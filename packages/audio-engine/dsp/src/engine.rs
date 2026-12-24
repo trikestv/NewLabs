@@ -1,7 +1,9 @@
 //! Mixeur : transport, pistes, clips, notes, automation, envois, compensation de latence, master.
 use crate::analysis::Lufs; use crate::dsp::*; use crate::fx::*; use crate::inst::*; use crate::pitch::Detector; use std::rc::Rc;
 
-#[derive(Clone)] pub struct Clip { pub smp: usize, pub start: f64, pub off: f64, pub dur: f64, pub gain: f32, pub fin: f32, pub fout: f32, pub rate: f64, pub rev: bool }
+/// Courbe de fondu : quart de sinus élevé à une puissance. 1 : puissance constante, plus grand : départ lent, plus petit : départ rapide.
+#[inline] fn fade(x: f32, e: f32) -> f32 { let y = (x.clamp(0.0, 1.0) * std::f32::consts::FRAC_PI_2).sin(); if (e - 1.0).abs() < 1e-3 { y } else { y.max(1e-6).powf(e) } }
+#[derive(Clone)] pub struct Clip { pub smp: usize, pub start: f64, pub off: f64, pub dur: f64, pub gain: f32, pub fin: f32, pub fout: f32, pub ein: f32, pub eout: f32, pub rate: f64, pub rev: bool }
 #[derive(Clone, Copy)] pub struct Note { pub s: f64, pub e: f64, pub n: u8, pub v: f32 }
 /// slot -1 : piste (0 volume dB, 1 pan) ; sinon réglage `p` de l'effet `slot` (99 = dosage).
 pub struct Auto { pub slot: i32, pub p: usize, pub pts: Vec<(f64, f32)> }
@@ -31,7 +33,7 @@ impl Engine {
     fn clip(sm: &[Option<Rc<Sample>>], c: &Clip, sr: f64, start: f64, p0: f64, l: &mut [f32], r: &mut [f32]) {
         let s = match sm.get(c.smp).and_then(|s| s.as_ref()) { Some(s) => s, None => return }; let n = l.len() as f64; let len = (c.dur * sr).round(); if p0 + n <= start || p0 >= start + len { return; }
         let a = (start - p0).max(0.0) as usize; let b = ((start + len - p0).min(n)).max(0.0) as usize; let k = c.rate * s.sr as f64 / sr; let o = c.off * s.sr as f64; let o = if (k - 1.0).abs() < 1e-9 { o.round() } else { o }; let fi = (c.fin as f64 * sr).max(48.0); let fo = (c.fout as f64 * sr).max(48.0); let tot = len * k;
-        for i in a..b { let t = p0 + i as f64 - start; let q = if c.rev { o + tot - 1.0 - t * k } else { o + t * k }; let mut g = c.gain; if t < fi { g *= ((t / fi) as f32 * std::f32::consts::FRAC_PI_2).sin(); } let e = len - t; if e < fo { g *= ((e / fo) as f32 * std::f32::consts::FRAC_PI_2).sin(); } l[i] += s.read(0, q) * g; r[i] += s.read(1, q) * g; }
+        for i in a..b { let t = p0 + i as f64 - start; let q = if c.rev { o + tot - 1.0 - t * k } else { o + t * k }; let mut g = c.gain; if t < fi { g *= fade((t / fi) as f32, c.ein); } let e = len - t; if e < fo { g *= fade((e / fo) as f32, c.eout); } l[i] += s.read(0, q) * g; r[i] += s.read(1, q) * g; }
     }
     pub fn process(&mut self) {
         let sr = self.sr; let spb = self.spb(); let n = BLOCK; for c in 0..2 { for x in &self.input[c] { self.inpk[c] = self.inpk[c].max(x.abs()); } }

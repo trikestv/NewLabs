@@ -1,5 +1,5 @@
 // Traduit un projet (immuable) en commandes pour le moteur, en n'envoyant que les différences.
-import { clipLen, flatNotes, type Clip, type FxInst, type Project, type Track } from '@newlabs/project-format';
+import { clipLen, fadeExp, flatNotes, type Clip, type FxInst, type Project, type Track } from '@newlabs/project-format';
 export type Param = { k: string; fr: string; en: string; min: number; max: number; def: number; unit: string; t: number };
 export type FxDef = { id: string; cat: string; fr: string; en: string; mix: number; ps: Param[] };
 export type InstCat = { patches: { id: string; fr: string; en: string; cat: string; bank: string; p: number[] }[]; params: Param[]; kits: { id: string; fr: string; en: string; bank: string }[]; pads: { fr: string; en: string }[] };
@@ -11,9 +11,9 @@ export const dbg = (d: number) => (d <= -59.5 ? 0 : Math.pow(10, d / 20));
 
 /** Morceaux audio réels d'un clip : une prise composite donne plusieurs segments avec fondus courts. */
 export function audioParts(c: Clip, bpm: number) {
-  if (!c.takes?.length || !c.comp?.length) return c.sample ? [{ sample: c.sample, start: c.start, off: c.off, dur: c.dur, fin: c.fin, fout: c.fout }] : [];
+  if (!c.takes?.length || !c.comp?.length) return c.sample ? [{ sample: c.sample, start: c.start, off: c.off, dur: c.dur, fin: c.fin, fout: c.fout, ein: fadeExp(c.cin), eout: fadeExp(c.cout) }] : [];
   const X = 0.012, k = bpm / 60;
-  return c.comp.filter(s => s.to > c.off && s.from < c.off + c.dur).map(s => { const t = c.takes![s.take], a = Math.max(s.from, c.off), b = Math.min(s.to, c.off + c.dur), first = a <= c.off + 1e-6, last = b >= c.off + c.dur - 1e-6, x = first ? 0 : X / 2, y = last ? 0 : X / 2; return { sample: t.sample, start: c.start + (a - c.off - x) * k, off: Math.max(0, t.off + a - x), dur: Math.min(b - a + x + y, Math.max(0, t.dur - a + x)), fin: first ? c.fin : X, fout: last ? c.fout : X }; });
+  return c.comp.filter(s => s.to > c.off && s.from < c.off + c.dur).map(s => { const t = c.takes![s.take], a = Math.max(s.from, c.off), b = Math.min(s.to, c.off + c.dur), first = a <= c.off + 1e-6, last = b >= c.off + c.dur - 1e-6, x = first ? 0 : X / 2, y = last ? 0 : X / 2; return { sample: t.sample, start: c.start + (a - c.off - x) * k, off: Math.max(0, t.off + a - x), dur: Math.min(b - a + x + y, Math.max(0, t.dur - a + x)), fin: first ? c.fin : X, fout: last ? c.fout : X, ein: first ? fadeExp(c.cin) : 1, eout: last ? fadeExp(c.cout) : 1 }; });
 }
 export class Syncer {
   prev: Project | null = null;
@@ -42,7 +42,7 @@ export class Syncer {
       if (t.sampler && q?.sampler !== t.sampler) { if (!q) S(['inst_set', t.id, 3, 0]); t.sampler.p.forEach((v, i) => S(['inst_param', t.id, i, v])); if (!q || q.sampler?.sample !== t.sampler.sample || q.sampler?.slices !== t.sampler.slices) S(['@buf', t.sampler.slices.flat(), 'sampler_set', t.id, t.sampler.sample ? this.num(t.sampler.sample) : 0, t.sampler.slices.length]); }
       if (!q || q.fx !== t.fx) this.chain(t.id, q?.fx ?? [], t.fx);
       if (!q || q.sends !== t.sends) { S(['sends_clear', t.id]); t.sends.forEach(s => S(['send_add', t.id, s.bus, dbg(s.db)])); }
-      if (!q || q.clips !== t.clips || (bpmCh && t.clips.length)) { S(['clips_clear', t.id]); const notes: number[][] = []; for (const c of t.clips) if (c.kind === 'midi') for (const n of flatNotes(c)) notes.push([n.s, n.e, n.n, n.v]); else for (const a of audioParts(c, p.bpm)) S(['clip_add', t.id, this.num(a.sample), a.start, a.off, a.dur, dbg(c.gain), a.fin, a.fout, c.rate, c.rev ? 1 : 0]);
+      if (!q || q.clips !== t.clips || (bpmCh && t.clips.length)) { S(['clips_clear', t.id]); const notes: number[][] = []; for (const c of t.clips) if (c.mute) continue; else if (c.kind === 'midi') for (const n of flatNotes(c)) notes.push([n.s, n.e, n.n, n.v]); else for (const a of audioParts(c, p.bpm)) S(['clip_add', t.id, this.num(a.sample), a.start, a.off, a.dur, dbg(c.gain), a.fin, a.fout, c.rate, c.rev ? 1 : 0, a.ein, a.eout]);
         notes.sort((x, y) => x[0] - y[0]); S(['@buf', notes.flat(), 'notes_set', t.id, notes.length]); }
       if (!q || q.autos !== t.autos || q.fx !== t.fx) { S(['auto_clear', t.id]); for (const a of t.autos) { if (!a.on || !a.pts.length) continue; let slot = -1, k = a.p === 'pan' ? 1 : 0; if (a.fx) { slot = t.fx.filter(f => this.fxIndex(f.id) >= 0).findIndex(f => f.uid === a.fx); if (slot < 0) continue; const d = this.defs[this.fxIndex(t.fx.find(f => f.uid === a.fx)!.id)]; k = a.p === 'mix' ? 99 : d.ps.findIndex(x => x.k === a.p); if (k < 0) continue; } S(['@buf', a.pts.flatMap(q => [q.b, q.v]), 'auto_add', t.id, slot, k, a.pts.length]); } }
       if ((q?.frozen ?? null) !== (t.frozen ?? null)) S(['freeze', t.id, t.frozen ? this.num(t.frozen.sample) : -1, t.frozen?.start ?? 0, t.frozen?.dur ?? 0]);

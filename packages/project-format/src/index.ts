@@ -6,6 +6,8 @@ export type Take = { sample: string; off: number; dur: number };
 export type CompSeg = { from: number; to: number; take: number };
 export type Clip = { id: string; kind: 'audio' | 'midi'; name: string; start: number;
   sample?: string; off: number; dur: number; gain: number; fin: number; fout: number; rate: number; rev: boolean; takes?: Take[]; comp?: CompSeg[]; src?: { sample: string; ratio: number; semi: number; off: number; dur: number };
+  /** Tension des fondus, de -1 (départ lent) à 1 (départ rapide) ; clip muet ; fondus posés par un chevauchement (1 : entrée, 2 : sortie). */
+  cin?: number; cout?: number; mute?: boolean; ax?: number;
   len: number; loop: number; notes: Note[] };
 export type Kind = 'voice' | 'guitar' | 'bass' | 'audio' | 'synth' | 'drums' | 'sampler' | 'bus';
 export type Auto = { id: string; fx: string | null; p: string; on: boolean; pts: { b: number; v: number }[] };
@@ -17,12 +19,19 @@ export type Project = { v: 1; id: string; name: string; created: number; updated
 export type Pcm = { sr: number; ch: Float32Array[] };
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-export const COLORS = ['#7C5CFF', '#22D3EE', '#FF8A5C', '#3DDC97', '#F472B6', '#FACC15', '#60A5FA', '#FB7185', '#A3E635', '#C084FC'];
+export const COLORS = ['#F9A03F', '#22D3EE', '#FF8A5C', '#3DDC97', '#F472B6', '#FACC15', '#60A5FA', '#FB7185', '#A3E635', '#C084FC'];
 export const NOTE_FR = ['Do', 'Do♯', 'Ré', 'Mi♭', 'Mi', 'Fa', 'Fa♯', 'Sol', 'La♭', 'La', 'Si♭', 'Si'];
 export const NOTE_EN = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 export const keyName = (k: number, en = false) => k < 0 ? (en ? 'No key' : 'Sans tonalité') : (en ? NOTE_EN : NOTE_FR)[k % 12] + (k > 11 ? (en ? ' minor' : ' mineur') : en ? ' major' : ' majeur');
 export const isAudio = (k: Kind) => k === 'voice' || k === 'guitar' || k === 'bass' || k === 'audio';
 export const isInst = (k: Kind) => k === 'synth' || k === 'drums' || k === 'sampler';
+/** Exposant de la courbe pour une tension donnée, identique dans le moteur et à l'écran. */
+export const fadeExp = (c = 0) => 2 ** (-2.5 * c);
+export const fadeShape = (x: number, c = 0) => Math.sin(Math.max(0, Math.min(1, x)) * (Math.PI / 2)) ** fadeExp(c);
+/** Volume du clip dû aux fondus, `x` de 0 à 1 sur sa durée. */
+export const fadeEnv = (c: Clip) => (x: number) => { const t = x * c.dur; return (t < c.fin ? fadeShape(t / c.fin, c.cin) : 1) * (c.dur - t < c.fout ? fadeShape((c.dur - t) / c.fout, c.cout) : 1); };
+/** Deux clips audio qui se chevauchent sur une piste se croisent tout seuls ; un fondu réglé à la main n'est jamais touché. */
+export function autoCross(t: { clips: Clip[] }, bpm: number) { const a = t.clips.filter(c => c.kind === 'audio').sort((x, y) => x.start - y.start), k = 60 / bpm; a.forEach((c, i) => { const p = a[i - 1], n = a[i + 1], e = c.start * k + c.dur, ov = (q: Clip | undefined, d: number) => (q && d > 0.004 && d < Math.min(c.dur, q.dur) ? d : 0), i1 = ov(p, p ? p.start * k + p.dur - c.start * k : 0), o1 = ov(n, n ? e - n.start * k : 0); let f = c.ax ?? 0; if (i1 && (c.fin <= 0.0031 || f & 1)) { c.fin = i1; f |= 1; } else if (!i1 && f & 1) { c.fin = 0.003; f &= ~1; } if (o1 && (c.fout <= 0.0031 || f & 2)) { c.fout = o1; f |= 2; } else if (!o1 && f & 2) { c.fout = 0.003; f &= ~2; } if (f !== (c.ax ?? 0)) c.ax = f; }); }
 export const blankClip = (o: Partial<Clip>): Clip => ({ id: uid(), kind: 'audio', name: 'Clip', start: 0, off: 0, dur: 0, gain: 0, fin: 0.003, fout: 0.003, rate: 1, rev: false, len: 4, loop: 0, notes: [], ...o });
 export function newTrack(id: number, kind: Kind, name: string, color?: string): Track {
   const t: Track = { id, name, kind, color: color ?? COLORS[id % COLORS.length], vol: kind === 'drums' ? -3 : -6, pan: 0, mute: false, solo: false, arm: false, mon: 'off', ab: false, fx: [], sends: [], clips: [], autos: [] };
@@ -52,7 +61,7 @@ export function sanitize(x: any): Project {
   const num = (v: any, d: number, a = -1e9, b = 1e9) => (typeof v === 'number' && isFinite(v) ? Math.min(b, Math.max(a, v)) : d), str = (v: any, d: string) => (typeof v === 'string' ? v.slice(0, 200) : d);
   const base = newProject(str(x.name, 'Projet')), color = (c: any) => (/^#[0-9a-f]{6}$/i.test(c) ? c : COLORS[0]);
   const fx = (f: any): FxInst => ({ uid: str(f?.uid, uid()), id: str(f?.id, ''), on: f?.on !== false, mix: num(f?.mix, 100, 0, 100), sc: num(f?.sc, -1), p: Object.fromEntries(Object.entries(f?.p ?? {}).filter(e => typeof e[1] === 'number' && isFinite(e[1] as number))) as any });
-  const clip = (c: any): Clip => ({ ...blankClip({}), ...Object.fromEntries(Object.entries(c ?? {}).filter(([k]) => ['src', 'takes', 'comp'].includes(k))), id: str(c.id, uid()), kind: c.kind === 'midi' ? 'midi' : 'audio', name: str(c.name, 'Clip'), start: num(c.start, 0, 0, 1e5), sample: typeof c.sample === 'string' ? c.sample : undefined, off: num(c.off, 0, 0), dur: num(c.dur, 0, 0, 36000), gain: num(c.gain, 0, -60, 24), fin: num(c.fin, 0.003, 0, 600), fout: num(c.fout, 0.003, 0, 600), rate: num(c.rate, 1, 0.05, 20), rev: !!c.rev, len: num(c.len, 4, 0.01, 1e5), loop: num(c.loop, 0, 0, 1e5), notes: (Array.isArray(c.notes) ? c.notes : []).slice(0, 50000).map((n: any) => ({ s: num(n.s, 0, 0), d: num(n.d, 0.25, 0.001), n: Math.round(num(n.n, 60, 0, 127)), v: num(n.v, 0.8, 0, 1) })) });
+  const clip = (c: any): Clip => ({ ...blankClip({}), ...Object.fromEntries(Object.entries(c ?? {}).filter(([k]) => ['src', 'takes', 'comp'].includes(k))), id: str(c.id, uid()), kind: c.kind === 'midi' ? 'midi' : 'audio', name: str(c.name, 'Clip'), start: num(c.start, 0, 0, 1e5), sample: typeof c.sample === 'string' ? c.sample : undefined, off: num(c.off, 0, 0), dur: num(c.dur, 0, 0, 36000), gain: num(c.gain, 0, -60, 24), fin: num(c.fin, 0.003, 0, 600), fout: num(c.fout, 0.003, 0, 600), rate: num(c.rate, 1, 0.05, 20), rev: !!c.rev, cin: num(c.cin, 0, -1, 1), cout: num(c.cout, 0, -1, 1), mute: !!c.mute, ax: Math.round(num(c.ax, 0, 0, 3)), len: num(c.len, 4, 0.01, 1e5), loop: num(c.loop, 0, 0, 1e5), notes: (Array.isArray(c.notes) ? c.notes : []).slice(0, 50000).map((n: any) => ({ s: num(n.s, 0, 0), d: num(n.d, 0.25, 0.001), n: Math.round(num(n.n, 60, 0, 127)), v: num(n.v, 0.8, 0, 1) })) });
   const kinds = ['voice', 'guitar', 'bass', 'audio', 'synth', 'drums', 'sampler', 'bus'];
   const track = (t: any, id: number): Track => { const kind: Kind = kinds.includes(t?.kind) ? t.kind : 'audio', b = newTrack(id, kind, str(t?.name, 'Piste'), color(t?.color));
     return { ...b, vol: num(t?.vol, b.vol, -60, 12), pan: num(t?.pan, 0, -100, 100), mute: !!t?.mute, solo: !!t?.solo, mon: t?.mon === 'direct' || t?.mon === 'fx' ? t.mon : 'off', fx: (Array.isArray(t?.fx) ? t.fx : []).slice(0, 40).map(fx), sends: (Array.isArray(t?.sends) ? t.sends : []).map((s: any) => ({ bus: num(s.bus, -1), db: num(s.db, -12, -60, 12) })), clips: (Array.isArray(t?.clips) ? t.clips : []).map(clip),
