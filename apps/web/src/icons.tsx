@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { Activity, AudioLines, AudioWaveform, Bell, Bird, Bot, Box, Boxes, BrickWall, Cable, CassetteTape, Church, CircleDot, Cloud, Cpu, Disc3, Drum, Drumstick, EarOff, Eraser, Feather, Filter, Flame, Flashlight, FlipHorizontal2, Gauge, Gem, Grid3x3, Guitar, Hammer, Heart, Hourglass, KeyboardMusic, Layers, Lightbulb, Maximize2, Mic, MicVocal, MoveHorizontal, Mountain, Music2, Music4, Phone, Piano, Radio, Rewind, Route, Ruler, Scale, Shield, SlidersHorizontal, SlidersVertical, Sparkles, Speaker, Spline, Split, SquareStack, Star, Sun, Thermometer, Timer, ToggleRight, TrendingDown, TrendingUp, Triangle, User, Users, Volume2, Warehouse, Waves, Wind, Zap, type LucideIcon } from 'lucide-react';
 import logo from './logo.webp'; import { INST } from '@newlabs/audio-engine'; import type { Track } from '@newlabs/project-format';
 
+export { logo };
 export const Logo = ({ s = 30 }: { s?: number }) => <img src={logo} width={s} height={s} alt="" className="logo" draggable={false} />;
 export const Tile = ({ i: I, c, s = 40 }: { i: LucideIcon; c: string; s?: number }) => <span className="tile" style={{ '--t': c, width: s, height: s } as CSSProperties} aria-hidden><I size={Math.round(s * 0.5)} strokeWidth={1.75} /></span>;
 
