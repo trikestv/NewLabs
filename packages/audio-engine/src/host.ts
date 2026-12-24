@@ -54,7 +54,7 @@ export class AudioHost {
   async openInput(o: { deviceId?: string; stereo?: boolean; raw?: boolean }) {
     this.closeInput(); await this.start(); if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('no mic', 'NotFoundError'); const raw = o.raw !== false;
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: o.deviceId ? { exact: o.deviceId } : undefined, echoCancellation: !raw, noiseSuppression: !raw, autoGainControl: !raw, channelCount: { ideal: o.stereo ? 2 : 1 } } });
-    this.inputInfo = this.stream.getAudioTracks()[0]?.getSettings() ?? null; this.inputCh = o.stereo ? 2 : 1; this.src = this.ctx!.createMediaStreamSource(this.stream); this.src.connect((this.node ?? this.sp)!);
+    this.inputInfo = this.stream.getAudioTracks()[0]?.getSettings() ?? null; this.inputCh = o.stereo ? 2 : 1; this.send(['@mono', o.stereo ? 0 : 1]); this.src = this.ctx!.createMediaStreamSource(this.stream); this.src.connect((this.node ?? this.sp)!);
   }
   closeInput() { this.src?.disconnect(); this.src = null; this.stream?.getTracks().forEach(t => t.stop()); this.stream = null; this.inputInfo = null; }
   /** Latence estimée par le navigateur, en secondes (entrée + sortie). */

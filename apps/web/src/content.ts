@@ -1,56 +1,6 @@
-// Presets, styles de mastering et boucles : tout est original et sous licence CC0.
-import { fxDef } from '@newlabs/audio-engine'; import { uid, type FxInst, type Note } from '@newlabs/project-format';
-/** Écriture compacte : "effet@dosage:réglage=valeur,…;effet…" */
-export function parseChain(s: string): FxInst[] { return s.split(';').map(x => x.trim()).filter(Boolean).map(x => { const [h, ps] = x.split(':'), [id, mix] = h.split('@'), d = fxDef(id); if (!d) throw new Error('effet inconnu ' + id); const p: Record<string, number> = {}; ps?.split(',').forEach(q => { const [k, v] = q.split('='); const r = d.ps.find(z => z.k === k); if (!r || !isFinite(+v) || +v < r.min || +v > r.max) throw new Error(`réglage invalide ${id}.${q}`); p[k] = +v; }); return { uid: uid(), id, on: true, mix: mix ? +mix : d.mix, sc: -1, p }; }); }
-export type Preset = { name: string; en: string; tag: string; chain: string };
-const V = 'denoise:red=10;gate:thr=-50';
-export const PRESETS: Preset[] = ([
-  ['Rap lead', 'Rap lead', 'rap', `${V};tune:speed=60,force=55;eq_visual:t1=4,f1=90,g3=-2.5,f3=350,g5=3,f5=4200,g6=2;deesser:thr=-34;comp_digital:thr=-22,ratio=4,att=4,rel=80,gain=5;one_warm:amt=25;delay_sync@8:div=8,fb=18,duck=60;rev_studio@8`],
-  ['Rap agressif', 'Aggressive rap', 'rap', `${V};eq_visual:t1=4,f1=110,g4=2.5,f4=1800,g5=4,f5=5000;comp_fb:thr=-26,ratio=6,att=3,rel=70,gain=7;dist_tube@30:drive=35;deesser:thr=-32,red=12;lim_fet:in=4`],
-  ['Ad-libs larges', 'Wide ad-libs', 'rap', `gate:thr=-46;tune:speed=10;phone@55:lo=350,hi=4500,drive=25;doubler:width=100,detune=14;delay_pp@25:fb=40;rev_vocal@22:decay=2.4`],
-  ['Backs rap', 'Rap backing', 'rap', `gate:thr=-46;tune:speed=20;eq_visual:t1=4,f1=180,g4=-2,f4=2500;comp_digital:thr=-26,ratio=5,gain=5;widener:width=70;rev_room@16`],
-  ['Drill sombre', 'Dark drill', 'rap', `${V};tune:speed=25,force=80;formant:form=-2;eq_visual:t1=4,f1=80,g2=2,f2=180,g5=2;comp_opto:gain=5;delay_filter@16:div=7,fb=45;rev_vocal@14:damp=70`],
-  ['Trap mélodique', 'Melodic trap', 'trap', `${V};tune:speed=0,force=100;eq_visual:t1=4,f1=120,g3=-3,f3=300,g6=4,f6=11000;deesser:thr=-35;comp_digital:thr=-24,ratio=4,gain=6;one_shine:amt=35;delay_pp@20:fb=38,duck=45;rev_vocal@24:decay=3`],
-  ['Voix robot trap', 'Trap robot voice', 'trap', `gate:thr=-46;tune:speed=0,mode=1;chorus@25;comp_digital:thr=-24,ratio=5,gain=6;delay_sync@20:div=7;rev_shimmer@18`],
-  ['808 qui tape', 'Hard 808', 'trap', `dist_tube@45:drive=40,tone=45;eq3:low=3,mid=-2;comp_digital:thr=-14,ratio=4,att=20,gain=3;lim_clean:in=3`],
-  ['Batterie trap', 'Trap drums', 'trap', `transient:att=5,sus=-2;eq_visual:g1=0,t2=2,g2=2.5,f2=70,g6=3,f6=9000;comp_fb@60:thr=-20,ratio=4,att=15;lim_clean:in=3`],
-  ['Mélodie lointaine', 'Distant melody', 'trap', `multifilter:freq=3200,res=8;tape:wow=35,age=50;delay_filter@30:div=5;rev_hybrid@35:decay=3.5`],
-  ['Chant pop brillant', 'Bright pop vocal', 'pop', `${V};tune:speed=45,force=70;eq_visual:t1=4,f1=100,g3=-2,f3=280,g5=2.5,f5=3500,g6=4,f6=12000;deesser:thr=-34;comp_opto:thr=-24,gain=5;exciter:amt=20;delay_sync@10:div=5,duck=60;rev_studio@16`],
-  ['Pop intime', 'Intimate pop', 'pop', `denoise:red=12;tune:speed=120,force=50;vocal:pres=30,air=55,comp=55;deesser;rev_room@12:decay=0.6`],
-  ['Chœurs pop', 'Pop choir', 'pop', `tune:speed=30;harmony:i1=2,i2=4,l1=-5,l2=-7;eq_visual:t1=4,f1=200;widener:width=80;rev_vocal@30:decay=2.6`],
-  ['Synthé pop large', 'Wide pop synth', 'pop', `eq_simple:lc=120,air=3;ensemble@45;pump:depth=45;rev_studio@18`],
-  ['Piano pop', 'Pop piano', 'pop', `eq_visual:t1=4,f1=90,g3=-2,f3=350,g5=2.5;comp_opto@60:gain=3;rev_studio@16`],
-  ['R&B soyeux', 'Silky R&B', 'rnb', `${V};tune:speed=70,force=65;eq_visual:t1=4,f1=90,g2=1.5,f2=200,g6=4,f6=12000;comp_opto:thr=-26,ratio=3,gain=5;tape@50:drive=25;delay_sync@14:div=5,fb=30,duck=50;rev_vocal@22:decay=2.8`],
-  ['R&B empilé', 'Stacked R&B', 'rnb', `tune:speed=25;harmony:i1=2,i2=-3,l1=-4,l2=-6;comp_digital:gain=4;chorus@20;rev_studio@28:decay=2.2`],
-  ['Rhodes doux', 'Soft keys', 'rnb', `tape:drive=30,wow=18;tremolo:rate=3.2,depth=25,phase=180;eq3:high=-2;rev_room@18`],
-  ['Rock lead', 'Rock lead vocal', 'rock', `gate:thr=-44;eq_visual:t1=4,f1=110,g4=3,f4=2200;comp_fb:thr=-24,ratio=6,att=3,gain=6;dist_blues@20:drive=30;delay_sync@10:div=5;rev_studio@14`],
-  ['Cri saturé', 'Distorted scream', 'rock', `gate:thr=-40;comp_digital:thr=-26,ratio=8,gain=6;dist_classic@50:drive=45;eq_visual:t1=4,f1=140,g5=-2;rev_room@14`],
-  ['Batterie rock', 'Rock drums', 'rock', `transient:att=4,sus=3;comp_fb@50:thr=-24,ratio=6,att=12,gain=5;eq3:low=2,high=2;rev_room@14:size=65,decay=1`],
-  ['Voix lo-fi', 'Lo-fi vocal', 'lofi', `lofi:rate=14000,wow=40;eq_visual:t1=4,f1=200,t6=5,f6=6000;comp_opto:gain=4;tape:age=60;rev_spring@18`],
-  ['Beat poussiéreux', 'Dusty beat', 'lofi', `lofi:bits=11,rate=20000,tone=7000;tape:drive=45,age=45,hiss=20;comp_fb@60:thr=-22,ratio=4,att=20,gain=4`],
-  ['Piano cassette', 'Cassette piano', 'lofi', `tape:wow=55,age=65,drive=35;multifilter:freq=4500,res=5;vibrato:rate=0.6,depth=12;rev_room@20`],
-  ['Vinyle nocturne', 'Night vinyl', 'lofi', `eq_simple:lc=60,tilt=-3;bitcrusher@35:bits=10,rate=22000;tape:wow=30,hiss=35;rev_spring@14`],
-  ['Guitare claire', 'Clean guitar', 'guitar', `comp_pedal@60:thr=-26,ratio=4;amp:model=0,drive=20,treb=58;chorus@25;rev_spring@18`],
-  ['Guitare crunch', 'Crunch guitar', 'guitar', `gate:thr=-52;amp:model=1,drive=45,mid=60;rev_room@12`],
-  ['Guitare lead', 'Lead guitar', 'guitar', `gate:thr=-50;dist_blues:drive=30;amp:model=2,drive=55,mid=62;delay_sync@20:div=5,fb=32;rev_studio@14`],
-  ['Guitare métal', 'Metal guitar', 'guitar', `gate:thr=-44,rel=60;amp_pro:model=3,drive=65,bass=58,mid=40,treb=60,sag=10;eq_visual:t1=4,f1=80,t6=5,f6=9500;lim_clean:in=2`],
-  ['Guitare ambiante', 'Ambient guitar', 'guitar', `amp:model=0,drive=15;phaser@35:rate=0.2;delay_pp@35:div=4,fb=55;rev_shimmer@40`],
-  ['Fuzz psyché', 'Psychedelic fuzz', 'guitar', `fuzz_vintage:drive=60;cab:cab=1;flanger@35;rev_spring@20`],
-  ['Funk wah', 'Funk wah', 'guitar', `comp_pedal:thr=-28;autowah:depth=70;amp:model=0,drive=25;rev_room@10`],
-  ['Basse ronde', 'Round bass', 'bass', `comp_opto:thr=-24,ratio=4,gain=4;amp:model=4,drive=25,bass=60,cab=4;eq3:high=-2`],
-  ['Basse slap', 'Slap bass', 'bass', `comp_digital:thr=-22,ratio=5,att=8,gain=4;eq_visual:g2=3,f2=80,g3=-3,f3=500,g5=4,f5=3200;transient:att=3`],
-  ['Basse saturée', 'Driven bass', 'bass', `octaver:o1=20,o2=0,dry=100;dist_tube@50:drive=50;amp:model=4,cab=4;lim_clean:in=3`],
-  ['Sub propre', 'Clean sub', 'bass', `eq_visual:t1=4,f1=28,t6=5,f6=2500;comp_digital:thr=-18,ratio=3,gain=2;width:width=0`],
-  ['Podcast', 'Podcast', 'podcast', `denoise:red=16;gate:thr=-52,red=25,rel=250;eq_visual:t1=4,f1=75,g2=1.5,f2=140,g3=-2.5,f3=320,g5=2.5,f5=3800;deesser:thr=-34;one_level:amt=55;lim_clean:ceil=-1.5,in=2`],
-  ['Podcast radio', 'Radio voice', 'podcast', `denoise:red=14;eq_visual:t1=4,f1=70,g2=3,f2=120,g5=3,f5=4200;comp_digital:thr=-26,ratio=5,gain=7;exciter:amt=15;lim_clean:in=3`],
-  ['Interview distante', 'Remote interview', 'podcast', `denoise:red=24,sens=65;eq_visual:t1=4,f1=110,g3=-3,f3=450,g5=3;one_level:amt=70;deesser`],
-  ['Voix téléphone', 'Phone voice', 'fx', `phone:drive=45,noise=25;comp_digital:thr=-24,ratio=6,gain=4`],
-  ['Voix du démon', 'Demon voice', 'fx', `formant:form=-6,pitch=-7;multipitch:s1=-12,l1=-6,p1=0,s2=-5,l2=-12,p2=0;dist_tube@25;rev_hybrid@25`],
-  ['Voix écureuil', 'Chipmunk voice', 'fx', `pitch:semi=9,form=5;comp_digital:gain=3`],
-  ['Onde rythmée', 'Rhythmic wave', 'fx', `gater:div=10,smooth=4;autofilter:sync=1,depth=70;delay_pp@25;rev_studio@20`],
-  ['Rêve inversé', 'Reverse dream', 'fx', `reverse:div=1,fade=40;delay_filter@30:fb=55;rev_shimmer@45:decay=7`],
-] as [string, string, string, string][]).map(([name, en, tag, chain]) => ({ name, en, tag, chain }));
-export const TAGS: [string, string, string][] = [['rap', 'Rap', 'Rap'], ['trap', 'Trap', 'Trap'], ['pop', 'Pop', 'Pop'], ['rnb', 'R&B', 'R&B'], ['rock', 'Rock', 'Rock'], ['lofi', 'Lo-fi', 'Lo-fi'], ['guitar', 'Guitare', 'Guitar'], ['bass', 'Basse', 'Bass'], ['podcast', 'Podcast', 'Podcast'], ['fx', 'Effets', 'FX']];
+// Styles de mastering et boucles : tout est original et sous licence CC0.
+import type { Note } from '@newlabs/project-format';
+export { FXSETS, parseChain, PRESETS, sameChain, sameSet, SUGGEST, TAGS, type FxSet, type Preset } from './presets.ts';
 
 export const MASTERS: { id: string; name: string; en: string; lufs: number; desc: string; den: string; chain: string }[] = [
   { id: 'balance', name: 'Équilibré', en: 'Balanced', lufs: -14, desc: 'Fidèle au mix, niveau du streaming', den: 'True to the mix, streaming level', chain: 'eq_visual:t1=4,f1=28,g6=1,f6=11000;multiband:t1=-20,t2=-20,t3=-20,t4=-22,r1=1.8,r2=1.6,r3=1.6,r4=1.8;lim_clean:ceil=-1,in=0' },

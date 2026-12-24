@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { FX, host, INST, renderProject, analyze, audioParts } from '@newlabs/audio-engine';
 import { blankClip, decodeWav, encodeWav, flatNotes, newProject, newTrack, packProject, parseMidi, sanitize, unpackProject, writeMidi, type Project } from '@newlabs/project-format';
-import { keyShift, LOOPS, MASTERS, parseChain, PRESETS } from '../../apps/web/src/content.ts';
+import { FXSETS, keyShift, LOOPS, MASTERS, parseChain, PRESETS, sameChain, SUGGEST, TAGS } from '../../apps/web/src/content.ts';
 const SR = 48000, sine = (f: number, s: number, a = 0.4) => Float32Array.from({ length: SR * s }, (_, i) => a * Math.sin((2 * Math.PI * f * i) / SR)), rms = (x: Float32Array) => Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length);
 const one = (f: (p: Project) => void) => { const p = newProject('t'); p.master.vol = 0; f(p); return p; };
 describe('contenu', () => {
   it('a au moins 40 presets, tous valides et uniques', () => { expect(PRESETS.length).toBeGreaterThanOrEqual(40); for (const p of PRESETS) expect(parseChain(p.chain).length).toBeGreaterThan(0); expect(new Set(PRESETS.map(p => p.name)).size).toBe(PRESETS.length); });
+  it('range chaque preset dans une famille, avec une description', () => { expect(PRESETS.length).toBeGreaterThanOrEqual(140); const T = TAGS.map(x => x[0]); for (const p of PRESETS) { expect(T, p.name).toContain(p.tag); expect(p.desc.length, p.name).toBeGreaterThan(8); expect(p.den.length, p.name).toBeGreaterThan(8); expect(sameChain(parseChain(p.chain), parseChain(p.chain)), p.name).toBe(true); } for (const t of T) expect(PRESETS.filter(p => p.tag === t).length, t).toBeGreaterThanOrEqual(6); for (const l of Object.values(SUGGEST)) for (const n of l) expect(PRESETS.some(p => p.name === n), n).toBe(true); });
+  it('propose des réglages prêts pour chaque effet', () => { for (const f of FX) { const l = FXSETS[f.id]; expect(l.length, f.id).toBeGreaterThanOrEqual(3); expect(new Set(l.map(x => x.name)).size, f.id).toBe(l.length); } });
   it('a 8 styles de mastering terminés par un limiteur', () => { expect(MASTERS).toHaveLength(8); for (const m of MASTERS) { const c = parseChain(m.chain); expect(c.at(-1)!.id).toMatch(/^lim_/); expect(c.at(-1)!.p.in).toBe(0); } });
   it('a des boucles dans leurs mesures, avec un son existant', () => { for (const l of LOOPS) { expect(l.notes.length).toBeGreaterThan(0); for (const n of l.notes) { expect(n.s).toBeLessThan(l.bars * 4); expect(n.n).toBeGreaterThan(0); } expect((l.kind === 'drums' ? INST.kits : INST.patches).some(k => k.id === l.inst), l.name).toBe(true); } });
   it('les boucles mélodiques restent dans leur tonalité annoncée', () => { for (const l of LOOPS.filter(l => l.kind === 'synth')) { const S = l.key > 11 ? [0, 2, 3, 5, 7, 8, 10, 11] : [0, 2, 4, 5, 7, 9, 11], out = l.notes.filter(n => !S.includes((n.n - (l.key % 12) + 120) % 12)).length; expect(out / l.notes.length, l.name).toBeLessThan(0.2); } });

@@ -9,7 +9,7 @@ Studio de musique gratuit, en site web et en application Windows. Tout fonctionn
 - **Enregistrement** : micro en 32 bits flottants, décompte, punch in/out, boucle avec une prise par passage, montage composite, mesure de latence, récupération après plantage.
 - **Édition** : couper, étirer, transposer, inverser, fondus et fondus enchaînés, automation de chaque réglage, annuler/rétablir (200 étapes).
 - **Instruments** : 26 sons, 6 batteries, sampler avec découpage automatique, piano roll, séquenceur, clavier MIDI USB.
-- **77 effets**, 44 presets, correction de justesse avec formants, sidechain, bus et envois.
+- **78 effets** avec réglages prêts, 144 presets modifiables, micro mono rendu stéréo, correction de justesse avec formants, sidechain, bus et envois.
 - **Mastering** : 8 styles calés en LUFS, comparaison à volume égal.
 - **Import** : WAV, MP3, OGG, FLAC, M4A, MIDI, .newlabs. **Export** : WAV, MP3, FLAC, MIDI, pistes séparées, .newlabs, plus OGG et M4A si le navigateur sait les encoder.
 
@@ -74,6 +74,7 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 - `Studio.tsx` : barre du haut, en-têtes de piste, timeline, zoom, vue d'ensemble, raccourcis, barre du bas.
 - `Clips.tsx` : clips (déplacer, étirer, fondus) et menus du clic droit. `follow()` suit la souris jusqu'au relâchement et fait défiler la vue près des bords.
 - `Panels.tsx`, `Editors.tsx` : panneau du bas. `Dialogs.tsx` : fenêtres Effets, Sons, Nouvelle piste, Raccourcis, Export.
+- `presets.ts` : 144 presets de chaîne et réglages prêts de chaque effet. Leur volume a été égalisé : si tu en ajoutes un, compare-le au son sans effets.
 - `Viz.tsx` : visuel animé de chaque effet, dessiné avec les formules du moteur (`dsp/src/fx.rs`). Si une formule change là-bas, change-la aussi ici. Rien ne s'anime à l'arrêt ni si le système demande moins de mouvement.
 - `icons.tsx` : vignette et description de chaque effet et de chaque son. Un test échoue si l'un d'eux n'a pas de fiche.
 - Fondus : `fadeShape` (`packages/project-format`) et `fade` (`dsp/src/engine.rs`) doivent rester identiques.

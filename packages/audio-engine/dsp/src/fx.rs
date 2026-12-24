@@ -582,6 +582,21 @@ impl Fx for Util { fn set(&mut self, i: usize, v: f32) { match i { 0 => self.g =
 struct Width { w: f32, lo: f32, f: OnePole }
 impl Fx for Width { fn set(&mut self, i: usize, v: f32) { if i == 0 { self.w = v * 0.01 } else { self.lo = v } }
     fn run(&mut self, l: &mut [f32], r: &mut [f32], c: &Ctx) { self.f.set(self.lo, c.sr); for i in 0..l.len() { let m = 0.5 * (l[i] + r[i]); let mut s = 0.5 * (l[i] - r[i]) * self.w; if self.lo > 21.0 { s = self.f.hp(s); } l[i] = m + s; r[i] = m - s; } } }
+/// Micro mono vers stéréo : remet au centre un son présent d'un seul côté, puis l'élargit avec une copie diffuse
+/// ajoutée à gauche et retirée à droite. En mono, cette copie s'annule : la voix reste intacte.
+struct MonoSt { w: f32, lo: f32, src: usize, mm: f32, mz: f32, e: [Env; 2], g: [f32; 3], hp: [OnePole; 2], lp: OnePole, d: Delay, ap: [Delay; 3] }
+impl Fx for MonoSt { fn set(&mut self, i: usize, v: f32) { match i { 0 => self.w = v * 0.01, 1 => self.lo = v, _ => self.src = v as usize } }
+    fn run(&mut self, l: &mut [f32], r: &mut [f32], c: &Ctx) {
+        for f in &mut self.hp { f.set(self.lo, c.sr); } self.lp.set(9000.0, c.sr); for e in &mut self.e { e.set(0.2, 900.0, c.sr); }
+        let k = self.w * 1.1; let nm = 1.0 / (1.0 + 0.5 * k * k).sqrt(); let sl = 1.0 - coef(8.0, c.sr); let bl = 1.0 - coef(90.0, c.sr); let ms = c.sr * 0.001; let len = [(3.1 * ms) as usize, (5.3 * ms) as usize, (8.9 * ms) as usize];
+        for i in 0..l.len() { let (a, b) = (l[i], r[i]); let (x, y) = (self.e[0].run(a.abs()), self.e[1].run(b.abs()));
+            // Poids de gauche, de droite, et part de stéréo d'origine à garder.
+            let t = match self.src { 1 => [0.5, 0.5, 1.0], 2 => [1.0, 0.0, 0.0], 3 => [0.0, 1.0, 0.0], _ => if x.max(y) < 1e-3 { self.g } else if y < x * 0.08 { [1.0, 0.0, 0.0] } else if x < y * 0.08 { [0.0, 1.0, 0.0] } else { [0.5, 0.5, 1.0] } };
+            for q in 0..3 { self.g[q] += (t[q] - self.g[q]) * sl; } let m = a * self.g[0] + b * self.g[1]; let s0 = 0.5 * (a - b) * self.g[2];
+            self.d.push(m); let mut z = self.d.at((4.0 * ms) as usize); for q in 0..3 { let ap = &mut self.ap[q]; let o = ap.at(len[q] - 1); let y = z + 0.55 * o; ap.push(flush(y)); z = o - 0.55 * y; }
+            z = self.hp[0].hp(z); z = self.hp[1].hp(z); z = self.lp.lp(z);
+            // Retire de la copie ce qui ressemble à l'original : sinon une note tenue pencherait d'un côté.
+            self.mm = flush(self.mm + (m * m - self.mm) * bl); self.mz = flush(self.mz + (m * z - self.mz) * bl); z -= m * (self.mz / (self.mm + 1e-7)).clamp(-1.0, 1.0); let s = s0 + z * k; l[i] = (m + s) * nm; r[i] = (m - s) * nm; } } }
 struct Reverse { d: usize, fade: f32, b: [Vec<f32>; 2], w: usize, seg: usize }
 impl Fx for Reverse { fn set(&mut self, i: usize, v: f32) { if i == 0 { self.d = v as usize } else { self.fade = v } }
     fn run(&mut self, l: &mut [f32], r: &mut [f32], c: &Ctx) { let n = ((div(self.d) * 60.0 / c.bpm * c.sr) as usize).clamp(256, self.b[0].len() / 2); if n != self.seg { self.seg = n; self.w = 0; } let fd = (self.fade * 0.001 * c.sr).clamp(16.0, n as f32 * 0.5);
@@ -690,6 +705,7 @@ fn build() -> Vec<Def> {
     add("gain", "util", "Gain", "Gain", 100.0, vec![p("gain", "Gain", "Gain", -60.0, 24.0, 0.0, "dB", LIN), tog("il", "Inverser phase G", "Invert L", 0.0), tog("ir", "Inverser phase D", "Invert R", 0.0), tog("mono", "Mono", "Mono", 0.0), p("bal", "Balance", "Balance", -100.0, 100.0, 0.0, "%", LIN)], |_| Box::new(Util { g: 0.0, il: false, ir: false, mono: false, bal: 0.0 }));
     add("reverse", "util", "Reverse", "Reverse", 100.0, vec![sel("div", "Segment", "Segment", DIVS, 4.0), p("fade", "Fondu", "Fade", 1.0, 100.0, 8.0, "ms", LOG)], |s| Box::new(Reverse { d: 4, fade: 8.0, b: [vec![0.0; (s * 8.0) as usize], vec![0.0; (s * 8.0) as usize]], w: 0, seg: 0 }));
     add("width", "util", "Largeur stéréo", "Stereo width", 100.0, vec![p("width", "Largeur", "Width", 0.0, 200.0, 100.0, "%", LIN), p("lo", "Graves mono", "Mono below", 20.0, 500.0, 20.0, "Hz", LOG)], |_| Box::new(Width { w: 1.0, lo: 20.0, f: OnePole::default() }));
+    add("mono_st", "util", "Mono vers stéréo", "Mono to stereo", 100.0, vec![p("width", "Largeur", "Width", 0.0, 100.0, 60.0, "%", LIN), p("lo", "Graves mono", "Mono below", 20.0, 1000.0, 350.0, "Hz", LOG), sel("src", "Micro branché", "Mic input", "Auto|Les deux|Gauche|Droite", 0.0)], |s| { let n = (s * 0.02) as usize; Box::new(MonoSt { w: 0.6, lo: 350.0, src: 0, mm: 0.0, mz: 0.0, e: Default::default(), g: [0.5, 0.5, 1.0], hp: Default::default(), lp: OnePole::default(), d: Delay::new(n), ap: [Delay::new(n), Delay::new(n), Delay::new(n)] }) });
     v
 }
 /// Réutilise un effet en n'exposant qu'une partie de ses réglages.
