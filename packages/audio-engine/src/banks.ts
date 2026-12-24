@@ -3,10 +3,11 @@ import meta from './banks.json'; import type { BankZone } from './sync.ts';
 type Meta = { ch: number; sec: number; z: BankZone[] }; export const BANKS = meta as unknown as Record<string, Meta>;
 export type Bank = { ch: number; sr: number; d: Int16Array; zones: number[] };
 export const bankCache: { get: (k: string) => Promise<ArrayBuffer | undefined>; set: (k: string, b: ArrayBuffer) => Promise<any> } = { get: async () => undefined, set: async () => {} };
-const VER = 1, ready = new Map<string, Bank>(), wait = new Map<string, Promise<Bank | null>>(); export const bankReady = (n: string) => ready.get(n);
+/** Banques refaites depuis : l'ancienne copie gardée hors ligne ne sert plus. */
+const REV: Record<string, number> = { kit_acoustic: 2, kit_boombap: 2, kit_lofi: 2 }, ready = new Map<string, Bank>(), wait = new Map<string, Promise<Bank | null>>(); export const bankReady = (n: string) => ready.get(n);
 export const progress = new Map<string, number>(); export const onProgress = new Set<() => void>(); const note = (n: string, v: number | null) => { if (v === null) progress.delete(n); else progress.set(n, v); onProgress.forEach(f => f()); };
 async function bytes(n: string): Promise<ArrayBuffer> {
-  const k = `bank:${VER}:${n}`, c = await bankCache.get(k).catch(() => undefined); if (c?.byteLength) return c;
+  const k = `bank:${REV[n] ?? 1}:${n}`, c = await bankCache.get(k).catch(() => undefined); if (c?.byteLength) return c;
   const r = await fetch(new URL(`sounds/${n}.mp3`, document.baseURI)); if (!r.ok || !r.body) throw new Error('HTTP ' + r.status); const total = +(r.headers.get('content-length') ?? 0) || BANKS[n].sec * 15000, rd = r.body.getReader(), out: Uint8Array[] = []; let got = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; out.push(value); got += value.length; note(n, Math.min(0.9, (got / total) * 0.9)); } const b = new Uint8Array(got); let p = 0; for (const x of out) { b.set(x, p); p += x.length; } await bankCache.set(k, b.buffer).catch(() => {}); return b.buffer;
 }

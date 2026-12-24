@@ -38,7 +38,7 @@ pub const SP: [(&str, &str, &str, f32, f32, &str, u8); 13] = [("att", "Attaque",
 pub struct Patch { pub id: &'static str, pub fr: &'static str, pub en: &'static str, pub cat: &'static str, eng: u8, w: [u8; 2], mix: f32, semi: f32, uni: usize, noise: f32, penv: f32, pub p: [f32; 12] }
 const fn pt(id: &'static str, fr: &'static str, en: &'static str, cat: &'static str, eng: u8, w: [u8; 2], mix: f32, semi: f32, uni: usize, noise: f32, penv: f32, p: [f32; 12]) -> Patch { Patch { id, fr, en, cat, eng, w, mix, semi, uni, noise, penv, p } }
 // eng : 0 soustractif, 1 additif (w[0] = table), 2 corde pincée. Ondes : 0 sinus, 1 triangle, 2 scie, 3 carré, 4 impulsion.
-pub const PATCHES: [Patch; 35] = [
+pub const PATCHES: [Patch; 46] = [
     pt("piano", "Piano à queue", "Grand piano", "keys", 1, [0, 0], 0.0, 0.0, 1, 0.3, 0.0, [0.5, 8000.0, 100.0, 240.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -5.0]),
     pt("piano_soft", "Piano feutré", "Felt piano", "keys", 1, [1, 0], 0.0, 0.0, 1, 0.5, 0.0, [0.5, 8000.0, 100.0, 300.0, 3400.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -5.0]),
     pt("epiano", "Piano électrique", "Electric piano", "keys", 1, [2, 0], 0.0, 0.0, 1, 0.0, 0.0, [0.5, 8000.0, 100.0, 220.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
@@ -73,10 +73,21 @@ pub const PATCHES: [Patch; 35] = [
     pt("guitar_clean", "Guitare électrique", "Electric guitar", "guitar", 2, [2, 0], 0.0, 0.0, 1, 0.0, 0.0, [0.5, 8000.0, 100.0, 150.0, 6500.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0]),
     pt("trumpet", "Trompette", "Trumpet", "wind", 0, [2, 2], 0.4, 0.0, 1, 0.0, 0.0, [6.0, 8000.0, 100.0, 150.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0]),
     pt("sax", "Saxophone ténor", "Tenor saxophone", "wind", 0, [2, 4], 0.4, 0.0, 1, 0.02, 0.0, [6.0, 8000.0, 100.0, 160.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
-    pt("vibraphone", "Vibraphone", "Vibraphone", "keys", 1, [5, 0], 0.0, 0.0, 1, 0.1, 0.0, [0.5, 8000.0, 100.0, 700.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -3.5])];
+    pt("vibraphone", "Vibraphone", "Vibraphone", "keys", 1, [5, 0], 0.0, 0.0, 1, 0.1, 0.0, [0.5, 8000.0, 100.0, 700.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -3.5]),
+    pt("guitar_jazz", "Guitare jazz", "Jazz guitar", "guitar", 2, [2, 0], 0.0, 0.0, 1, 0.0, 0.0, [0.5, 8000.0, 100.0, 150.0, 5200.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0]),
+    pt("bass_pick", "Basse au médiator", "Picked bass", "bass", 2, [1, 0], 0.0, 0.0, 1, 0.0, 0.0, [0.5, 8000.0, 100.0, 100.0, 5000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]),
+    pt("sax_alto", "Saxophone alto", "Alto saxophone", "wind", 0, [2, 0], 0.0, 0.0, 1, 0.0, 0.0, [8.0, 8000.0, 100.0, 160.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+    pt("epiano_fm", "Piano FM", "FM piano", "keys", 1, [2, 0], 0.0, 0.0, 1, 0.0, 0.0, [0.5, 8000.0, 100.0, 240.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+    pt("harpsichord", "Clavecin", "Harpsichord", "keys", 2, [2, 0], 0.0, 0.0, 1, 0.0, 0.0, [0.5, 8000.0, 100.0, 120.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -3.0]),
+    pt("kalimba", "Kalimba", "Kalimba", "keys", 1, [5, 0], 0.0, 0.0, 1, 0.0, 0.0, [0.5, 8000.0, 100.0, 500.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0]),
+    pt("glock", "Glockenspiel", "Glockenspiel", "keys", 1, [4, 0], 0.0, 0.0, 1, 0.0, 0.0, [0.5, 8000.0, 100.0, 900.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0]),
+    pt("tubular", "Cloches tubulaires", "Tubular bells", "keys", 1, [4, 0], 0.0, 0.0, 1, 0.0, 0.0, [0.5, 8000.0, 100.0, 1200.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -3.0]),
+    pt("zither", "Cithare", "Zither", "guitar", 2, [2, 0], 0.0, 0.0, 1, 0.0, 0.0, [0.5, 8000.0, 100.0, 400.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]),
+    pt("recorder", "Flûte à bec", "Recorder", "wind", 0, [1, 0], 0.0, 0.0, 1, 0.0, 0.0, [8.0, 8000.0, 100.0, 160.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+    pt("harmonica", "Harmonica", "Harmonica", "wind", 0, [3, 0], 0.0, 0.0, 1, 0.0, 0.0, [8.0, 8000.0, 100.0, 140.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0])];
 /// Banque d'enregistrements d'un son et dosage de pièce par défaut. Sans banque chargée, le synthé ci-dessus prend le relais.
-pub fn bank_of(id: &str) -> Option<(&'static str, f32)> { Some(match id { "piano" => ("piano", 14.0), "piano_soft" => ("piano_soft", 16.0), "epiano" => ("epiano", 10.0), "organ" => ("organ", 40.0), "marimba" => ("marimba", 18.0), "vibraphone" => ("vibraphone", 18.0), "bass_pluck" => ("bass_pluck", 0.0), "contrabass" => ("contrabass", 10.0), "strings" => ("strings", 26.0), "strings_stac" => ("strings_stac", 26.0), "pizzicato" => ("pizzicato", 26.0), "violin" => ("violin", 24.0), "cello" => ("cello", 24.0), "harp" => ("harp", 24.0), "guitar" => ("guitar", 14.0), "guitar_steel" => ("guitar_steel", 12.0), "guitar_clean" => ("guitar_clean", 12.0), "guitar_drive" => ("guitar_clean", 10.0), "lead_flute" => ("flute", 24.0), "trumpet" => ("trumpet", 22.0), "sax" => ("sax", 18.0), "brass" => ("brass", 24.0), _ => return None }) }
-pub const KIT_BANK: [&str; 6] = ["", "", "", "kit_boombap", "kit_lofi", "kit_acoustic"];
+pub fn bank_of(id: &str) -> Option<(&'static str, f32)> { Some(match id { "piano" => ("piano", 14.0), "piano_soft" => ("piano_soft", 16.0), "epiano" => ("epiano", 10.0), "organ" => ("organ", 40.0), "marimba" => ("marimba", 18.0), "vibraphone" => ("vibraphone", 18.0), "bass_pluck" => ("bass_pluck", 0.0), "contrabass" => ("contrabass", 10.0), "strings" => ("strings", 26.0), "strings_stac" => ("strings_stac", 26.0), "pizzicato" => ("pizzicato", 26.0), "violin" => ("violin", 24.0), "cello" => ("cello", 24.0), "harp" => ("harp", 24.0), "guitar" => ("guitar", 14.0), "guitar_steel" => ("guitar_steel", 12.0), "guitar_clean" => ("guitar_clean", 12.0), "guitar_drive" => ("guitar_clean", 10.0), "lead_flute" => ("flute", 24.0), "trumpet" => ("trumpet", 22.0), "sax" => ("sax", 18.0), "brass" => ("brass", 24.0), "guitar_jazz" => ("guitar_jazz", 12.0), "bass_pick" => ("bass_pick", 0.0), "sax_alto" => ("sax_alto", 18.0), "epiano_fm" => ("epiano_fm", 14.0), "harpsichord" => ("harpsichord", 16.0), "kalimba" => ("kalimba", 16.0), "glock" => ("glock", 20.0), "tubular" => ("tubular", 24.0), "zither" => ("zither", 20.0), "recorder" => ("recorder", 22.0), "harmonica" => ("harmonica", 16.0), _ => return None }) }
+pub const KIT_BANK: [&str; 12] = ["kit_808", "kit_trap", "kit_club", "kit_boombap", "kit_lofi", "kit_acoustic", "kit_drill", "kit_rnb", "kit_electro", "kit_perc", "kit_rock", "kit_jazz"];
 fn defs(i: usize) -> [f32; 13] { let q = &PATCHES[i]; let mut p = [0.0; 13]; p[..12].copy_from_slice(&q.p); p[12] = bank_of(q.id).map_or(0.0, |b| b.1); p }
 /// (rapport, amplitude, déclin en s) de chaque partiel.
 const PART: [&[(f32, f32, f32)]; 7] = [
@@ -174,7 +185,7 @@ impl Synth {
 }
 
 pub const PADS: [(&str, &str); 12] = [("Kick", "Kick"), ("Rim", "Rim"), ("Snare", "Snare"), ("Clap", "Clap"), ("Tom grave", "Low tom"), ("Tom médium", "Mid tom"), ("Tom aigu", "High tom"), ("Charley fermé", "Closed hat"), ("Charley ouvert", "Open hat"), ("Crash", "Crash"), ("Ride", "Ride"), ("Shaker", "Shaker")];
-pub const KITS: [(&str, &str, &str); 6] = [("808", "Kit 808", "808 kit"), ("trap", "Trap", "Trap"), ("club", "Club", "Club"), ("boombap", "Boom bap", "Boom bap"), ("lofi", "Lo-fi", "Lo-fi"), ("acoustic", "Acoustique", "Acoustic")];
+pub const KITS: [(&str, &str, &str); 12] = [("808", "Kit 808", "808 kit"), ("trap", "Trap", "Trap"), ("club", "Club", "Club"), ("boombap", "Boom bap", "Boom bap"), ("lofi", "Lo-fi", "Lo-fi"), ("acoustic", "Acoustique", "Acoustic"), ("drill", "Drill", "Drill"), ("rnb", "R&B", "R&B"), ("electro", "Électro", "Electro"), ("perc", "Percussions", "Percussion"), ("rock", "Rock", "Rock"), ("jazz", "Jazz aux balais", "Jazz brushes")];
 /// Synthétise un son de batterie. Note MIDI = 36 + pad.
 pub fn drum(kit: usize, pad: usize, sr: f32) -> Vec<f32> {
     let k = kit.min(5); let mut rng = Rng(1 + (kit * 31 + pad * 7 + 3) as u32 * 2654435); let n = |s: f32| (s * sr) as usize; let e = |t: f32, d: f32| (-t / d).exp();

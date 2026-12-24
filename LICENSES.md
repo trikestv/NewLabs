@@ -2,11 +2,11 @@
 
 NewLabs (code, interface, logo) : MIT.
 
-Boucles, instruments de synthèse, batteries de synthèse (808, trap, club), presets et styles de mastering : créés pour NewLabs, sous licence CC0 1.0.
+Boucles, instruments de synthèse, presets et styles de mastering : créés pour NewLabs, sous licence CC0 1.0.
 
 ## Sons enregistrés
 
-Tous viennent d'enregistrements publiés sous licence CC0 1.0 (domaine public). Ils ont été découpés, égalisés, accordés et convertis en MP3 par `tools/build_sounds.py` puis `tools/level_banks.py`.
+Tous viennent d'enregistrements publiés sous licence CC0 1.0 (domaine public). Ils ont été découpés, égalisés, accordés et convertis en MP3 par `tools/build_sounds.py`, `tools/build_kits.py` et `tools/level_banks.py`. Les kits de production superposent plusieurs de ces enregistrements.
 
 | Fichiers (`apps/web/public/sounds`) | Source | Auteur | Licence |
 | --- | --- | --- | --- |
@@ -20,8 +20,16 @@ Tous viennent d'enregistrements publiés sous licence CC0 1.0 (domaine public). 
 | `guitar` | Spanish Classical Guitar | FreePats | CC0 1.0 |
 | `epiano` | Discord-SFZ-GM-Bank, « 005-Electric Piano 1 » (jRhodes GM) | Jeff Learman | CC0 1.0 |
 | `guitar_steel` | Discord-SFZ-GM-Bank, « 026-Acoustic Guitar (steel) » | Jeff Learman | CC0 1.0 |
+| `kit_808`, `kit_trap`, `kit_club`, `kit_drill`, `kit_rnb`, `kit_electro` | échantillons fournis avec Sonic Pi, choisis sur Freesound (liens dans leur `README.md`) | contributeurs Freesound, Uwe Zahn | CC0 1.0 |
+| claps, claves, shakers, cabasa et caisses claires de ces kits, claps des autres kits, `kit_perc` | VCSL | Versilian Studios | CC0 1.0 |
+| `kit_rock` | Big Rusty Drums | Karoryfer Samples | CC0 1.0 |
+| `kit_jazz` | Swirly Drums | Karoryfer Samples | CC0 1.0 |
+| `guitar_jazz` | Shinyguitar | Karoryfer Samples | CC0 1.0 |
+| `bass_pick` | Black And Blue Basses | Karoryfer Samples | CC0 1.0 |
+| `sax_alto` | Weresax | Karoryfer Samples | CC0 1.0 |
+| `epiano_fm`, `harpsichord`, `kalimba`, `glock`, `tubular`, `zither`, `recorder`, `harmonica` | VCSL | Versilian Studios | CC0 1.0 |
 
-Dépôts : `github.com/sgossner/VSCO-2-CE`, `github.com/sgossner/VCSL`, `github.com/sfzinstruments/virtuosity_drums`, `github.com/freepats/spanish-classical-guitar`, `github.com/sfzinstruments/karoryfer.*`.
+Dépôts : `github.com/sonic-pi-net/sonic-pi` (dossier `etc/samples`), `github.com/sgossner/VSCO-2-CE`, `github.com/sgossner/VCSL`, `github.com/sfzinstruments/virtuosity_drums`, `github.com/freepats/spanish-classical-guitar`, `github.com/sfzinstruments/karoryfer.*`.
 
 ## Logiciels
 
