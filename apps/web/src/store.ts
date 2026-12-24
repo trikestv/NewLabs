@@ -66,7 +66,7 @@ export async function deleteProject(id: string) { await db.delProject(id); if (g
 export const projectFile = () => { const p = get().project!; return packProject(p, id => host.pcm.get(id)); };
 
 // ── Transport ──
-export async function play() { const s = get(); if (!s.project || s.playing) return; try { await host.start(); } catch { toast(T("L'audio n'a pas pu démarrer sur ce navigateur.", 'Audio could not start in this browser.'), true); return; } host.send(['set_metro', s.project.metro ? 1 : 0, s.set.metroVol]); host.send(['play', 0]); put({ playing: true }); }
+export async function play() { const s = get(); if (!s.project || s.playing) return; try { await host.start(); } catch { toast(T("L'audio n'a pas pu démarrer sur ce navigateur.", 'Audio could not start in this browser.'), true); return; } const l = s.project.loop; if (l.on && (host.meter.b < l.a - 1e-3 || host.meter.b >= l.b - 1e-3)) seek(l.a); host.send(['set_metro', s.project.metro ? 1 : 0, s.set.metroVol]); host.send(['play', 0]); put({ playing: true }); }
 export function stopAll() { if (get().recording) { void stopRec(); return; } host.send(['stop']); if (get().playing) { put({ playing: false }); const p = get().project; p && [...p.tracks, p.master].forEach(t => host.send(['track_mix', t.id, t.vol <= -59.5 ? 0 : 10 ** (t.vol / 20), t.pan, +t.mute, +t.solo, +(t.id === monTrack()), +t.ab])); } }
 export const toggle = () => (get().playing ? stopAll() : play());
 export const seek = (b: number) => { b = Math.max(0, b); host.meter = { ...host.meter, b }; host.send(['seek', b]); if (host.mode === 'off') void host.start().then(() => host.send(['seek', b])); host.onMeter.forEach(f => f(host.meter)); };

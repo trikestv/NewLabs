@@ -6,7 +6,7 @@ Studio de musique gratuit, en site web et en application Windows. Tout fonctionn
 
 ## Ce qui marche
 
-- **Enregistrement** : micro en 32 bits flottants, décompte, punch in/out, boucle avec une prise par passage, montage composite, mesure de latence, récupération après plantage.
+- **Enregistrement** : micro en 32 bits flottants, décompte, punch in/out, boucle tracée au clic droit sur la règle, une prise par passage, montage composite, mesure de latence, récupération après plantage.
 - **Édition** : couper, étirer, transposer, inverser, fondus et fondus enchaînés, automation de chaque réglage, annuler/rétablir (200 étapes).
 - **Instruments** : 46 sons, 12 batteries, sons personnels sur les pads, sampler avec découpage automatique, éditeur de notes (longueur, force, pinceau, ciseaux), clavier MIDI USB, dossiers de sons dans l'application Windows.
 - **78 effets** avec réglages prêts, 144 presets modifiables, micro mono rendu stéréo, correction de justesse avec formants, sidechain, bus et envois.
