@@ -16,6 +16,7 @@ pub trait Fx {
     fn probe(&self) -> [f32; 2] { [0.0; 2] }
 }
 type Bx = Box<dyn Fx>;
+#[path = "neo.rs"] mod neo;
 
 #[derive(Clone, Copy)]
 pub struct P { pub k: &'static str, pub fr: &'static str, pub en: &'static str, pub min: f32, pub max: f32, pub def: f32, pub unit: &'static str, pub t: u8 }
@@ -706,6 +707,9 @@ fn build() -> Vec<Def> {
     add("reverse", "util", "Reverse", "Reverse", 100.0, vec![sel("div", "Segment", "Segment", DIVS, 4.0), p("fade", "Fondu", "Fade", 1.0, 100.0, 8.0, "ms", LOG)], |s| Box::new(Reverse { d: 4, fade: 8.0, b: [vec![0.0; (s * 8.0) as usize], vec![0.0; (s * 8.0) as usize]], w: 0, seg: 0 }));
     add("width", "util", "Largeur stéréo", "Stereo width", 100.0, vec![p("width", "Largeur", "Width", 0.0, 200.0, 100.0, "%", LIN), p("lo", "Graves mono", "Mono below", 20.0, 500.0, 20.0, "Hz", LOG)], |_| Box::new(Width { w: 1.0, lo: 20.0, f: OnePole::default() }));
     add("mono_st", "util", "Mono vers stéréo", "Mono to stereo", 100.0, vec![p("width", "Largeur", "Width", 0.0, 100.0, 60.0, "%", LIN), p("lo", "Graves mono", "Mono below", 20.0, 1000.0, 350.0, "Hz", LOG), sel("src", "Micro branché", "Mic input", "Auto|Les deux|Gauche|Droite", 0.0)], |s| { let n = (s * 0.02) as usize; Box::new(MonoSt { w: 0.6, lo: 350.0, src: 0, mm: 0.0, mz: 0.0, e: Default::default(), g: [0.5, 0.5, 1.0], hp: Default::default(), lp: OnePole::default(), d: Delay::new(n), ap: [Delay::new(n), Delay::new(n), Delay::new(n)] }) });
+
+    // Inventions : elles sont décrites dans INVENTIONS.md.
+    neo::add_all(&mut add);
     v
 }
 /// Réutilise un effet en n'exposant qu'une partie de ses réglages.

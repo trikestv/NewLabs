@@ -8,10 +8,10 @@ InstallDir "$LOCALAPPDATA\Programs\NewLabs"
 InstallDirRegKey HKCU "Software\NewLabs" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-VIProductVersion "1.6.0.0"
+VIProductVersion "1.7.0.0"
 VIAddVersionKey /LANG=1036 "ProductName" "NewLabs"
 VIAddVersionKey /LANG=1036 "FileDescription" "Installateur de NewLabs"
-VIAddVersionKey /LANG=1036 "FileVersion" "1.6.0"
+VIAddVersionKey /LANG=1036 "FileVersion" "1.7.0"
 VIAddVersionKey /LANG=1036 "LegalCopyright" "Licence MIT"
 !define MUI_ICON "src-tauri/icons/icon.ico"
 !define MUI_UNICON "src-tauri/icons/icon.ico"
@@ -40,7 +40,7 @@ Section
   WriteRegStr HKCU "Software\NewLabs" "InstallDir" "$INSTDIR"
   !define U "Software\Microsoft\Windows\CurrentVersion\Uninstall\NewLabs"
   WriteRegStr HKCU "${U}" "DisplayName" "NewLabs"
-  WriteRegStr HKCU "${U}" "DisplayVersion" "1.6.0"
+  WriteRegStr HKCU "${U}" "DisplayVersion" "1.7.0"
   WriteRegStr HKCU "${U}" "DisplayIcon" "$INSTDIR\NewLabs.exe"
   WriteRegStr HKCU "${U}" "UninstallString" '"$INSTDIR\Desinstaller.exe"'
   WriteRegDWORD HKCU "${U}" "NoModify" 1
