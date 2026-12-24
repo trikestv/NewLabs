@@ -5,7 +5,7 @@ import { addSnd, desktop, findSnd, MySounds } from './folders.tsx'; import { Loo
 
 export const useMeter = (f: (m: Meter) => void) => { const r = useRef(f); r.current = f; useEffect(() => { const g = (m: Meter) => r.current(m); host.onMeter.add(g); g(host.meter); return () => { host.onMeter.delete(g); }; }, []); };
 /** Position interpolée entre deux mesures du moteur (30 par seconde). */
-let mt = 0; host.onMeter.add(() => { mt = performance.now(); }); export const beatNow = () => { const m = host.meter, p = get().project; return m.roll && get().playing && p ? m.b + (Math.min(80, performance.now() - mt) / 60000) * p.bpm : m.b; };
+let mt = 0; host.onMeter.add(() => { mt = performance.now(); }); export const beatNow = () => { const m = host.meter, p = get().project; if (!m.roll || !get().playing || !p) return m.b; const x = m.b + (Math.min(80, performance.now() - mt) / 60000) * p.bpm, l = p.loop; return l.on && !(get().recording && p.punch) && m.b < l.b && x >= l.b ? l.a + ((x - l.a) % (l.b - l.a)) : x; }; // l'estimation boucle comme le moteur
 /** Vrai sous 760 px : la barre du clip flotte alors au-dessus des pistes au lieu d'aller dans la barre du bas. */
 export const useNarrow = () => { const [n, set] = useState(() => matchMedia('(max-width:760px)').matches); useEffect(() => { const m = matchMedia('(max-width:760px)'), f = () => set(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []); return n; };
 export const useFrame = (f: () => void) => { const r = useRef(f); r.current = f; useEffect(() => { let id = 0; const g = () => { r.current(); id = requestAnimationFrame(g); }; g(); return () => cancelAnimationFrame(id); }, []); };
