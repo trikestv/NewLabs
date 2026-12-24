@@ -1,7 +1,8 @@
 // Modèle de projet NewLabs, format de fichier .newlabs et conversion MIDI.
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 export type FxInst = { uid: string; id: string; on: boolean; mix: number; sc: number; p: Record<string, number> };
-export type Note = { s: number; d: number; n: number; v: number };
+/** `h` : note de batterie dont la longueur compte. Sans lui, le coup sonne en entier. */
+export type Note = { s: number; d: number; n: number; v: number; h?: 1 };
 export type Take = { sample: string; off: number; dur: number };
 export type CompSeg = { from: number; to: number; take: number };
 export type Clip = { id: string; kind: 'audio' | 'midi'; name: string; start: number;
@@ -48,9 +49,9 @@ export function newProject(name: string): Project {
 export const clipLen = (c: Clip, bpm: number) => (c.kind === 'midi' ? c.len : (c.dur * bpm) / 60);
 export const projectEnd = (p: Project) => Math.max(0, ...p.tracks.flatMap(t => t.clips.map(c => c.start + clipLen(c, p.bpm))));
 /** Déroule les boucles d'un clip MIDI en notes absolues (en temps). */
-export function flatNotes(c: Clip): { s: number; e: number; n: number; v: number }[] {
-  const out: { s: number; e: number; n: number; v: number }[] = [], L = c.loop > 0 ? c.loop : c.len, off = c.off;
-  for (let r = 0; r * L < c.len + off; r++) for (const n of c.notes) { if (c.loop > 0 && n.s >= L) continue; const s = r * L + n.s - off; if (s < -1e-6 || s >= c.len - 1e-6) continue; out.push({ s: c.start + s, e: c.start + Math.min(c.len, s + n.d), n: n.n, v: n.v }); if (c.loop <= 0 && r > 0) break; }
+export function flatNotes(c: Clip): { s: number; e: number; n: number; v: number; h?: 1 }[] {
+  const out: { s: number; e: number; n: number; v: number; h?: 1 }[] = [], L = c.loop > 0 ? c.loop : c.len, off = c.off;
+  for (let r = 0; r * L < c.len + off; r++) for (const n of c.notes) { if (c.loop > 0 && n.s >= L) continue; const s = r * L + n.s - off; if (s < -1e-6 || s >= c.len - 1e-6) continue; out.push({ s: c.start + s, e: c.start + Math.min(c.len, s + n.d), n: n.n, v: n.v, ...(n.h && { h: 1 as const }) }); if (c.loop <= 0 && r > 0) break; }
   return out;
 }
 export const usedSamples = (p: Project) => { const s = new Set<string>(); for (const t of p.tracks) { for (const c of t.clips) { if (c.sample) s.add(c.sample); if (c.src) s.add(c.src.sample); c.takes?.forEach(k => s.add(k.sample)); } if (t.sampler?.sample) s.add(t.sampler.sample); if (t.frozen) s.add(t.frozen.sample); } return s; };
@@ -61,7 +62,7 @@ export function sanitize(x: any): Project {
   const num = (v: any, d: number, a = -1e9, b = 1e9) => (typeof v === 'number' && isFinite(v) ? Math.min(b, Math.max(a, v)) : d), str = (v: any, d: string) => (typeof v === 'string' ? v.slice(0, 200) : d);
   const base = newProject(str(x.name, 'Projet')), color = (c: any) => (/^#[0-9a-f]{6}$/i.test(c) ? c : COLORS[0]);
   const fx = (f: any): FxInst => ({ uid: str(f?.uid, uid()), id: str(f?.id, ''), on: f?.on !== false, mix: num(f?.mix, 100, 0, 100), sc: num(f?.sc, -1), p: Object.fromEntries(Object.entries(f?.p ?? {}).filter(e => typeof e[1] === 'number' && isFinite(e[1] as number))) as any });
-  const clip = (c: any): Clip => ({ ...blankClip({}), ...Object.fromEntries(Object.entries(c ?? {}).filter(([k]) => ['src', 'takes', 'comp'].includes(k))), id: str(c.id, uid()), kind: c.kind === 'midi' ? 'midi' : 'audio', name: str(c.name, 'Clip'), start: num(c.start, 0, 0, 1e5), sample: typeof c.sample === 'string' ? c.sample : undefined, off: num(c.off, 0, 0), dur: num(c.dur, 0, 0, 36000), gain: num(c.gain, 0, -60, 24), fin: num(c.fin, 0.003, 0, 600), fout: num(c.fout, 0.003, 0, 600), rate: num(c.rate, 1, 0.05, 20), rev: !!c.rev, cin: num(c.cin, 0, -1, 1), cout: num(c.cout, 0, -1, 1), mute: !!c.mute, ax: Math.round(num(c.ax, 0, 0, 3)), len: num(c.len, 4, 0.01, 1e5), loop: num(c.loop, 0, 0, 1e5), notes: (Array.isArray(c.notes) ? c.notes : []).slice(0, 50000).map((n: any) => ({ s: num(n.s, 0, 0), d: num(n.d, 0.25, 0.001), n: Math.round(num(n.n, 60, 0, 127)), v: num(n.v, 0.8, 0, 1) })) });
+  const clip = (c: any): Clip => ({ ...blankClip({}), ...Object.fromEntries(Object.entries(c ?? {}).filter(([k]) => ['src', 'takes', 'comp'].includes(k))), id: str(c.id, uid()), kind: c.kind === 'midi' ? 'midi' : 'audio', name: str(c.name, 'Clip'), start: num(c.start, 0, 0, 1e5), sample: typeof c.sample === 'string' ? c.sample : undefined, off: num(c.off, 0, 0), dur: num(c.dur, 0, 0, 36000), gain: num(c.gain, 0, -60, 24), fin: num(c.fin, 0.003, 0, 600), fout: num(c.fout, 0.003, 0, 600), rate: num(c.rate, 1, 0.05, 20), rev: !!c.rev, cin: num(c.cin, 0, -1, 1), cout: num(c.cout, 0, -1, 1), mute: !!c.mute, ax: Math.round(num(c.ax, 0, 0, 3)), len: num(c.len, 4, 0.01, 1e5), loop: num(c.loop, 0, 0, 1e5), notes: (Array.isArray(c.notes) ? c.notes : []).slice(0, 50000).map((n: any) => ({ s: num(n.s, 0, 0), d: num(n.d, 0.25, 0.001), n: Math.round(num(n.n, 60, 0, 127)), v: num(n.v, 0.8, 0, 1), ...(n.h && { h: 1 as const }) })) });
   const kinds = ['voice', 'guitar', 'bass', 'audio', 'synth', 'drums', 'sampler', 'bus'];
   const track = (t: any, id: number): Track => { const kind: Kind = kinds.includes(t?.kind) ? t.kind : 'audio', b = newTrack(id, kind, str(t?.name, 'Piste'), color(t?.color));
     return { ...b, vol: num(t?.vol, b.vol, -60, 12), pan: num(t?.pan, 0, -100, 100), mute: !!t?.mute, solo: !!t?.solo, mon: t?.mon === 'direct' || t?.mon === 'fx' ? t.mon : 'off', fx: (Array.isArray(t?.fx) ? t.fx : []).slice(0, 40).map(fx), pre: typeof t?.pre === 'string' ? str(t.pre, '') : undefined, sends: (Array.isArray(t?.sends) ? t.sends : []).map((s: any) => ({ bus: num(s.bus, -1), db: num(s.db, -12, -60, 12) })), clips: (Array.isArray(t?.clips) ? t.clips : []).map(clip),

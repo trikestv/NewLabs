@@ -194,13 +194,15 @@ pub fn drum(kit: usize, pad: usize, sr: f32) -> Vec<f32> {
     let m = o.len(); let f = (0.004 * sr) as usize; for i in 0..f.min(m) { o[m - 1 - i] *= i as f32 / f as f32; }
     let pk = o.iter().fold(0f32, |a, b| a.max(b.abs())).max(1e-6); let tg = [0.95, 0.6, 0.85, 0.75, 0.8, 0.8, 0.8, 0.42, 0.42, 0.5, 0.38, 0.35][pad.min(11)]; for x in o.iter_mut() { *x *= tg / pk; } o
 }
-struct Hit { pad: usize, pos: f64, vel: f32, fade: f32, z: Option<usize> }
+struct Hit { pad: usize, pos: f64, vel: f32, fade: f32, z: Option<usize>, hold: bool }
 pub struct Drums { pub bank: Option<Rc<Bank>>, pub zones: Vec<Zone>, seq: u32, pub kit: usize, buf: Vec<Option<Vec<f32>>>, hits: Vec<Hit>, pub pp: [[f32; 4]; 12] }
 impl Drums {
     pub fn new() -> Self { Self { bank: None, zones: vec![], seq: 0, kit: 0, buf: (0..12).map(|_| None).collect(), hits: Vec::with_capacity(64), pp: [[0.0, 0.0, 0.0, 100.0]; 12] } }
     pub fn load(&mut self, k: usize) { self.kit = k; self.bank = None; self.zones.clear(); for b in self.buf.iter_mut() { *b = None; } self.hits.clear(); }
     pub fn warm(&mut self, sr: f32) -> bool { if let Some(i) = self.buf.iter().position(|b| b.is_none()) { self.buf[i] = Some(drum(self.kit, i, sr)); true } else { false } }
-    pub fn on(&mut self, n: u8, vel: f32, sr: f32) { let p = (n as i32 - 36).rem_euclid(12) as usize; self.seq += 1; let z = pick(&self.zones, 36 + p as u8, vel, self.seq, None, false); if z.is_none() && self.buf[p].is_none() { self.buf[p] = Some(drum(self.kit, p, sr)); } for h in self.hits.iter_mut() { if h.pad == p || (h.pad == 8 && p == 7) { h.fade = h.fade.min(0.999); } } if self.hits.len() < 60 { self.hits.push(Hit { pad: p, pos: z.map_or(0.0, |z| self.zones[z].a), vel, fade: 1.0, z }); } }
+    /// Une force supérieure à 1,5 (force + 2) marque une note dont la longueur compte : `off` coupera le son.
+    pub fn on(&mut self, n: u8, vel: f32, sr: f32) { let hold = vel > 1.5; let vel = if hold { vel - 2.0 } else { vel }; let p = (n as i32 - 36).rem_euclid(12) as usize; self.seq += 1; let z = pick(&self.zones, 36 + p as u8, vel, self.seq, None, false); if z.is_none() && self.buf[p].is_none() { self.buf[p] = Some(drum(self.kit, p, sr)); } for h in self.hits.iter_mut() { if h.pad == p || (h.pad == 8 && p == 7) { h.fade = h.fade.min(0.999); } } if self.hits.len() < 60 { self.hits.push(Hit { pad: p, pos: z.map_or(0.0, |z| self.zones[z].a), vel, fade: 1.0, z, hold }); } }
+    pub fn off(&mut self, n: u8) { let p = (n as i32 - 36).rem_euclid(12) as usize; if let Some(h) = self.hits.iter_mut().rev().find(|h| h.pad == p) { if h.hold { h.hold = false; h.fade = h.fade.min(0.999); } } }
     pub fn kill(&mut self) { self.hits.clear(); }
     /// pp : volume dB, pan, accordage (demi-tons), tenue %.
     pub fn run(&mut self, l: &mut [f32], r: &mut [f32], sr: f32) { let rel = coef(6.0, sr);
@@ -224,7 +226,7 @@ impl Sampler {
 pub enum Inst { None, Synth(Synth), Drums(Drums), Sampler(Sampler) }
 impl Inst {
     pub fn on(&mut self, n: u8, v: f32, sr: f32) { match self { Inst::Synth(s) => s.on(n, v, sr), Inst::Drums(s) => s.on(n, v, sr), Inst::Sampler(s) => s.on(n, v, sr), _ => {} } }
-    pub fn off(&mut self, n: u8) { match self { Inst::Synth(s) => s.off(n), Inst::Sampler(s) => s.off(n), _ => {} } }
+    pub fn off(&mut self, n: u8) { match self { Inst::Synth(s) => s.off(n), Inst::Drums(s) => s.off(n), Inst::Sampler(s) => s.off(n), _ => {} } }
     pub fn all_off(&mut self) { match self { Inst::Synth(s) => s.all_off(), Inst::Sampler(s) => s.all_off(), _ => {} } }
     pub fn kill(&mut self) { match self { Inst::Synth(s) => s.kill(), Inst::Drums(s) => s.kill(), Inst::Sampler(s) => s.kill(), _ => {} } }
     pub fn run(&mut self, l: &mut [f32], r: &mut [f32], sr: f32) { match self { Inst::Synth(s) => s.run(l, r, sr), Inst::Drums(s) => s.run(l, r, sr), Inst::Sampler(s) => s.run(l, r, sr), _ => {} } }

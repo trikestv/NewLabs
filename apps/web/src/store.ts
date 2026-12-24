@@ -4,11 +4,11 @@ import { blankClip, clipLen, isAudio, newProject, newTrack, packProject, parseMi
 import { db } from './db.ts'; import { FXSETS, keyShift, LOOPS, MASTERS, parseChain, PRESETS, sameChain, sameSet, type FxSet, type Loop } from './content.ts';
 void wasmBytes;
 export type Panel = 'fx' | 'edit' | 'inst' | 'mix' | 'master' | 'rec'; export type Page = 'accueil' | 'projets' | 'studio' | 'bibliotheque' | 'telechargement' | 'aide' | 'parametres' | 'confidentialite' | 'conditions';
-export type Settings = { lang: 'fr' | 'en'; theme: 'dark' | 'light'; micId: string; stereo: boolean; raw: boolean; latMs: number | null; outId: string; metroVol: number; snap: number };
+export type Settings = { lang: 'fr' | 'en'; theme: 'dark' | 'light'; micId: string; stereo: boolean; raw: boolean; latMs: number | null; outId: string; metroVol: number; snap: number; rsnap: number };
 type S = { page: Page; project: Project | null; past: Project[]; future: Project[]; track: number; clip: string | null; panel: Panel; panelOpen: boolean; focusFx: string | null; playing: boolean; recording: boolean; recBeat: number; recPeaks: number[]; ppb: number; saved: 'saved' | 'dirty' | 'saving' | 'error'; toast: { id: number; msg: string; bad?: boolean; act?: { label: string; fn: () => void } } | null; busy: { label: string; p: number } | null; modal: null | { k: string; [x: string]: any }; micOn: boolean; micErr: string | null; set: Settings; rev: number; loads: { label: string; p: number } | null; pedal: boolean; side: 'loops' | null; lh: number; grab: boolean; autoV: boolean; fold: Record<string, true>; mine: Mine[]; sets: Record<string, FxSet[]> };
 /** Presets et réglages enregistrés par l'utilisateur, gardés sur l'appareil. */
 export type Mine = { name: string; fx: FxInst[] };
-const defSet: Settings = { lang: 'fr', theme: 'dark', micId: '', stereo: false, raw: true, latMs: null, outId: '', metroVol: 0.5, snap: 0.25 };
+const defSet: Settings = { lang: 'fr', theme: 'dark', micId: '', stereo: false, raw: true, latMs: null, outId: '', metroVol: 0.5, snap: 0.25, rsnap: 0.25 };
 export const useS = create<S>(() => ({ page: 'accueil', project: null, past: [], future: [], track: 1, clip: null, panel: 'fx', panelOpen: true, focusFx: null, playing: false, recording: false, recBeat: 0, recPeaks: [], ppb: 28, saved: 'saved', toast: null, busy: null, modal: null, micOn: false, micErr: null, set: defSet, rev: 0, loads: null, pedal: false, side: null, lh: innerWidth < 760 ? 72 : 76, grab: false, autoV: true, fold: {}, mine: [], sets: {} }));
 export const get = useS.getState, put = useS.setState;
 export const T = (fr: string, en: string) => (get().set.lang === 'en' ? en : fr);
