@@ -1,0 +1,92 @@
+// Moteur côté navigateur : contexte audio, échantillons, enregistrement, mesures et rendu hors ligne.
+import { NLCore } from './core.js';
+import coreSrc from './core.js?raw';
+import tailSrc from './worklet-tail.js?raw';
+import wasmB64 from './dsp.wasm?b64';
+import { projectEnd, usedSamples, type Pcm, type Project } from '@newlabs/project-format';
+import { Syncer, type FxDef, type InstCat } from './sync.ts'; import { bankReady, loadBank } from './banks.ts';
+
+export const wasmBytes: Uint8Array = Uint8Array.from(atob(wasmB64), c => c.charCodeAt(0));
+export type RecChunk = { t: 'rec'; b: number; wrap: boolean; l: Float32Array; r: Float32Array | null };
+export type Meter = { b: number; roll: number; cin: number; tracks: Map<number, [number, number]>; m: number; s: number; i: number; tp: number; pa: number; pb: number; inl: number; inr: number; hz: number; conf: number; sp: Float32Array; load: number };
+const nullMeter: Meter = { b: 0, roll: 0, cin: 0, tracks: new Map(), m: -70, s: -70, i: -70, tp: -90, pa: 0, pb: 0, inl: 0, inr: 0, hz: 0, conf: 0, sp: new Float32Array(1024).fill(-120), load: 0 };
+export const parseStats = (d: any): Meter => { const a: Float32Array = d.m, n = (a.length - 10) / 3, tracks = new Map<number, [number, number]>(); for (let i = 0; i < n; i++) tracks.set(a[i * 3], [a[i * 3 + 1], a[i * 3 + 2]]); const z = a.subarray(n * 3); return { b: d.b, roll: d.roll, cin: d.cin, tracks, m: z[0], s: z[1], i: z[2], tp: z[3], pa: z[4], pb: z[5], inl: z[6], inr: z[7], hz: z[8], conf: z[9], sp: d.sp, load: d.load ?? 0 }; };
+
+const probe = new NLCore(wasmBytes, 48000);
+export const FX: FxDef[] = probe.json('fx_catalog');
+export const INST: InstCat = probe.json('inst_catalog');
+export const fxDef = (id: string) => FX.find(d => d.id === id);
+
+export class AudioHost {
+  ctx: AudioContext | null = null; node: AudioWorkletNode | null = null; sp: ScriptProcessorNode | null = null; core: any = null; mode: 'off' | 'worklet' | 'script' = 'off';
+  pcm = new Map<string, Pcm>(); private nums = new Map<string, number>(); private loaded = new Set<string>(); private free = 1; private sync: Syncer | null = null; private proj: Project | null = null; private monId = -1;
+  meter: Meter = nullMeter; onMeter = new Set<(m: Meter) => void>(); onRec: ((c: RecChunk) => void) | null = null; private recEnd: (() => void) | null = null; private asks = new Map<number, (v: any) => void>(); private askId = 0; private starting: Promise<void> | null = null;
+  stream: MediaStream | null = null; private src: MediaStreamAudioSourceNode | null = null; inputCh = 1; inputInfo: MediaTrackSettings | null = null;
+  get sr() { return this.ctx?.sampleRate ?? 48000; }
+  num = (id: string) => { let n = this.nums.get(id); if (n === undefined) { n = this.free++; this.nums.set(id, n); } return n; };
+  start() { return (this.starting ??= this.boot().catch(e => { this.starting = null; throw e; })).then(async () => { if (this.ctx!.state !== 'running') await this.ctx!.resume().catch(() => {}); }); }
+  private async boot() {
+    const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' })); const recv = (e: { data: any }) => this.recv(e.data);
+    const make = () => { const n = new AudioWorkletNode(ctx, 'newlabs', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'max', processorOptions: { bytes: wasmBytes } }); n.port.onmessage = recv; n.connect(ctx.destination); this.node = n; this.mode = 'worklet'; };
+    const code = coreSrc.replace('export class', 'class') + '\n' + tailSrc, tries: (() => string)[] = [() => new URL('nl-worklet.js', document.baseURI).href, () => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))];
+    if (ctx.audioWorklet) for (const u of tries) { try { await ctx.audioWorklet.addModule(u()); make(); break; } catch { /* essai suivant */ } }
+    if (this.mode === 'off') { // secours : traitement sur le thread principal
+      const core = (this.core = new NLCore(wasmBytes, ctx.sampleRate)), n = (this.sp = ctx.createScriptProcessor(2048, 2, 2)); let k = 0, t = 0, f = 0, load = 0; n.onaudioprocess = e => { const a = performance.now(), L = e.outputBuffer.length, i0 = e.inputBuffer.getChannelData(0), i1 = e.inputBuffer.getChannelData(1), o0 = e.outputBuffer.getChannelData(0), o1 = e.outputBuffer.getChannelData(1); for (let p = 0; p < L; p += 128) core.step(i0.subarray(p, p + 128), i1.subarray(p, p + 128), o0.subarray(p, p + 128), o1.subarray(p, p + 128), (d: any) => this.recv(d)); k += L; f += L; t += performance.now() - a; if (f > ctx.sampleRate) { load = t / ((f / ctx.sampleRate) * 1000); t = f = 0; } if (k > ctx.sampleRate / 30) { k = 0; const s = core.stats() as any; s.load = load; this.recv(s); } }; n.connect(ctx.destination); this.mode = 'script'; }
+    this.sync = new Syncer(this.send, FX, INST, this.num, false, this.bank); if (this.proj) { const p = this.proj; this.proj = null; this.apply(p); }
+  }
+  private recv(d: any) { if (d.t === 'm') { this.meter = parseStats(d); this.onMeter.forEach(f => f(this.meter)); } else if (d.t === 'rec') this.onRec?.(d); else if (d.t === 'recend') { this.recEnd?.(); this.recEnd = null; } else if (d.t === 'ans') { this.asks.get(d.id)?.(d.v); this.asks.delete(d.id); } }
+  send = (a: any[]) => { if (this.node) this.node.port.postMessage(a); else if (this.core) { if (a[0] === '@stoprec') { this.core.flush((d: any) => this.recv(d)); this.core.cmd(['@rec', 0]); this.recv({ t: 'recend' }); } else this.core.cmd(a); } };
+  ask(a: any[]): Promise<any> { if (this.core) return Promise.resolve(this.core.cmd(a)); if (!this.node) return Promise.resolve(0); const id = ++this.askId; return new Promise(r => { this.asks.set(id, r); this.node!.port.postMessage(['@ask', id, a]); setTimeout(() => { if (this.asks.delete(id)) r(0); }, 1500); }); }
+  addPcm(id: string, p: Pcm) { this.pcm.set(id, p); }
+  private ensure(p: Project) { for (const id of usedSamples(p)) this.load(id); }
+  load(id: string) { const s = this.pcm.get(id); if (!s || this.loaded.has(id) || this.mode === 'off') return; this.loaded.add(id); this.send(['@smp', this.num(id), s.sr, s.ch]); }
+  apply(p: Project) { if (this.proj === p && this.sync?.prev === p) return; this.proj = p; if (!this.sync) { for (const n of banksOf(p)) void loadBank(n); return; } this.ensure(p); this.sync.apply(p, this.monId, this.monId); }
+  setMonitor(id: number) { const o = this.monId; this.monId = id; if (this.sync && this.proj) this.sync.apply({ ...this.proj }, id, o); }
+  private bnum = new Map<string, number>(); private bids = 0; private pushing = new Set<string>();
+  /** Numéro de la banque dans le moteur en direct ; déclenche son chargement si elle manque. */
+  private bank = (n: string) => { const k = this.bnum.get(n); if (k) return { num: k, zones: bankReady(n)!.zones }; void this.push(n); return null; };
+  /** Envoie une banque par morceaux de 1 Mo, pour que la lecture en cours ne craque pas. */
+  private async push(n: string) { if (this.pushing.has(n)) return; this.pushing.add(n); const b = await loadBank(n); if (b) { const k = ++this.bids, S = 1 << 19; this.send(['@bank', k, b.ch, b.sr, b.d.length]); for (let i = 0, c = 0; i < b.d.length; i += S) { this.send(['@bankd', k, i, b.d.slice(i, i + S)]); if (++c % 4 === 0) await new Promise(r => setTimeout(r, 0)); } this.bnum.set(n, k); this.sync?.arrived(n); } this.pushing.delete(n); }
+  /** Repart d'un moteur vide (changement de projet). */
+  reset() { this.send(['stop']); this.send(['panic_all']); const o = this.sync?.prev; o?.tracks.forEach(t => this.send(['track_del', t.id])); if (o) for (let i = o.master.fx.filter(f => fxDef(f.id)).length - 1; i >= 0; i--) this.send(['fx_remove', 0, i]); if (this.sync) this.sync = new Syncer(this.send, FX, INST, this.num, false, this.bank); this.send(['seek', 0]); this.proj = null; }
+
+  // ── Entrée micro ──
+  async openInput(o: { deviceId?: string; stereo?: boolean; raw?: boolean }) {
+    this.closeInput(); await this.start(); if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('no mic', 'NotFoundError'); const raw = o.raw !== false;
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: o.deviceId ? { exact: o.deviceId } : undefined, echoCancellation: !raw, noiseSuppression: !raw, autoGainControl: !raw, channelCount: { ideal: o.stereo ? 2 : 1 } } });
+    this.inputInfo = this.stream.getAudioTracks()[0]?.getSettings() ?? null; this.inputCh = o.stereo ? 2 : 1; this.src = this.ctx!.createMediaStreamSource(this.stream); this.src.connect((this.node ?? this.sp)!);
+  }
+  closeInput() { this.src?.disconnect(); this.src = null; this.stream?.getTracks().forEach(t => t.stop()); this.stream = null; this.inputInfo = null; }
+  /** Latence estimée par le navigateur, en secondes (entrée + sortie). */
+  estLatency() { const c = this.ctx as any; if (!c) return 0; const inp = (this.inputInfo as any)?.latency ?? 0.01; return (c.baseLatency || 0) + (c.outputLatency || 0) + inp + (this.mode === 'script' ? 4096 / this.sr : 0); }
+  startRec(stereo: boolean) { this.send(['@rec', 1, stereo ? 1 : 0]); }
+  stopRec(): Promise<void> { return new Promise(r => { this.recEnd = r; this.send(['@stoprec']); setTimeout(r, 1500); }); }
+  async calibrate(): Promise<number | null> { this.send(['calib_start']); await new Promise(r => setTimeout(r, 3400)); for (let i = 0; i < 20 && !(await this.ask(['calib_done'])); i++) await new Promise(r => setTimeout(r, 100)); const v = await this.ask(['calib_result']); return v < 0 ? null : v / this.sr; }
+}
+export const host = new AudioHost();
+
+/** Banques de sons réels utilisées par un projet. */
+export const banksOf = (p: Project) => new Set(p.tracks.map(t => (t.synth ? INST.patches[t.synth.patch]?.bank : t.drums ? INST.kits[t.drums.kit]?.bank : '') || '').filter(Boolean));
+
+/** Moteur hors ligne : même code DSP que la lecture, donc même son. */
+export class Offline {
+  core: any; private nums = new Map<string, number>(); private free = 1;
+  constructor(public sr: number) { this.core = new NLCore(wasmBytes, sr); }
+  num = (id: string) => { let n = this.nums.get(id); if (n === undefined) { n = this.free++; this.nums.set(id, n); } return n; };
+  put(id: string, p: Pcm) { const n = this.num(id); this.core.cmd(['@smp', n, p.sr, p.ch]); return n; }
+  get(n: number, sr = this.sr): Pcm { return { sr, ch: this.core.sample(n) }; }
+}
+const tick = () => new Promise<void>(r => setTimeout(r, 0));
+export async function renderProject(p: Project, o: { sr?: number; from?: number; to?: number; tail?: number; onProgress?: (x: number) => void; signal?: { stop: boolean } } = {}): Promise<{ pcm: Pcm; lufs: number; tp: number }> {
+  const sr = o.sr ?? host.sr, e = new Offline(sr), c = e.core; for (const id of usedSamples(p)) { const s = host.pcm.get(id); if (s) e.put(id, s); }
+  await Promise.all([...banksOf(p)].map(loadBank)); const bn = new Map<string, number>(); new Syncer(a => c.cmd(a), FX, INST, e.num, true, n => { const b = bankReady(n); if (!b) return null; let k = bn.get(n); if (k === undefined) { k = bn.size + 1; bn.set(n, k); c.cmd(['@bank', k, b.ch, b.sr, b.d.length]); c.cmd(['@bankd', k, 0, b.d]); } return { num: k, zones: b.zones }; }).apply(p); c.x.snap(); const from = o.from ?? 0, to = o.to ?? projectEnd(p), lat = c.x.latency(), n = Math.ceil((((to - from) * 60) / p.bpm + (o.tail ?? 0)) * sr); c.x.seek(from); c.x.play(0);
+  const L = new Float32Array(n), R = new Float32Array(n), a = new Float32Array(128), b = new Float32Array(128); let t0 = performance.now(); for (let q = -lat; q < n; q += 128) { c.step(null, null, a, b, () => {}); if (q + 128 > 0) { const s = Math.max(0, -q), m = Math.min(128, n - q); L.set(a.subarray(s, m), Math.max(0, q)); R.set(b.subarray(s, m), Math.max(0, q)); } if (performance.now() - t0 > 40) { o.onProgress?.(Math.max(0, q / n)); await tick(); if (o.signal?.stop) throw new Error('annulé'); t0 = performance.now(); } }
+  o.onProgress?.(1); return { pcm: { sr, ch: [L, R] }, lufs: c.x.lufs_int(), tp: c.x.true_peak() };
+}
+export const analyze = {
+  bpmKey(p: Pcm) { const e = new Offline(p.sr), m = Math.min(p.ch[0].length, p.sr * 90), n = e.put('a', { sr: p.sr, ch: p.ch.map(c => c.subarray(0, m)) }); return { bpm: e.core.x.an_bpm(n) as number, key: e.core.x.an_key(n) as number }; },
+  slices(p: Pcm, sens: number, max = 16): number[] { const e = new Offline(p.sr), n = e.put('a', p), k = e.core.x.an_slices(n, sens, max); return [...e.core.floats(k)]; },
+  stretch(p: Pcm, ratio: number, semi: number): Pcm { const e = new Offline(p.sr), n = e.put('a', p); e.core.x.an_stretch(n, 90, ratio, semi); return e.get(90, p.sr); },
+  loud(p: Pcm): number { const e = new Offline(p.sr); return e.core.x.an_loud(e.put('a', p)); },
+  flac(p: Pcm, bits: 16 | 24): Uint8Array { const e = new Offline(p.sr), n = e.put('a', p); return e.core.bytes(e.core.x.an_flac(n, bits)); },
+};

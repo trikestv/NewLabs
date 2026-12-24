@@ -1,0 +1,74 @@
+# NewLabs
+
+Studio de musique gratuit, en site web et en application Windows. Tout fonctionne sur l'appareil : pas de compte, pas de serveur, pas de publicité.
+
+## Ce qui marche
+
+- **Enregistrement** : micro en 32 bits flottants, décompte, punch in/out, boucle avec une prise par passage, montage composite, mesure de latence, récupération après plantage.
+- **Édition** : couper, étirer, transposer, inverser, fondus et fondus enchaînés, automation de chaque réglage, annuler/rétablir (200 étapes).
+- **Instruments** : 26 sons, 6 batteries, sampler avec découpage automatique, piano roll, séquenceur, clavier MIDI USB.
+- **77 effets**, 44 presets, correction de justesse avec formants, sidechain, bus et envois.
+- **Mastering** : 8 styles calés en LUFS, comparaison à volume égal.
+- **Import** : WAV, MP3, OGG, FLAC, M4A, MIDI, .newlabs. **Export** : WAV, MP3, FLAC, MIDI, pistes séparées, .newlabs, plus OGG et M4A si le navigateur sait les encoder.
+
+## Pas encore fait
+
+- **Comptes, cloud, collaboration, communauté** (phases 9 et 10) : il faut un projet Supabase.
+- **Moteur audio natif dans l'exe** (cpal, WASAPI exclusif, ASIO) : l'application utilise WebView2, donc la latence de Chrome. L'objectif de 15 ms aller-retour n'est pas atteint. Le crate `newlabs-dsp` compile déjà en natif, c'est la base pour le faire.
+- **Signature de l'exe** : Windows SmartScreen affiche un avertissement.
+- Les effets sont testés par mesure, pas à l'oreille : les réglages d'usine méritent une écoute.
+
+## Installer et lancer
+
+Il faut Node 22 et Rust (`rustup target add wasm32-unknown-unknown`).
+
+```sh
+npm install
+npm run wasm      # compile le moteur (déjà fourni dans packages/audio-engine/src/dsp.wasm)
+npm run dev       # http://localhost:5173
+```
+
+## Tester
+
+```sh
+npm run test:dsp                    # Rust : chaque effet et chaque réglage
+npm run test:unit                   # formats, presets, rendu
+npx playwright install chromium
+npm run build && npm run test:e2e   # scénarios complets dans Chrome
+```
+
+## Compiler l'exe
+
+Sous Windows, avec les Build Tools C++ de Microsoft : `npm run desktop:build`. L'installateur sort dans `apps/desktop/src-tauri/target/release/bundle/nsis`.
+
+Sans PC Windows : pousse le dépôt sur GitHub et crée un tag `v1.1.0`. Le workflow `.github/workflows/windows.yml` compile l'installateur et la version portable, puis les attache à la version.
+
+Depuis Linux : installe `mingw-w64` et `nsis`, puis `sh apps/desktop/build-linux.sh`.
+
+## Mettre le site en ligne
+
+`npm run build`, puis envoie `apps/web/dist` sur n'importe quel hébergeur statique (GitHub Pages, Cloudflare Pages, Netlify, Nginx). Le micro exige le HTTPS. Pour activer le bouton de téléchargement, compile avec `NEWLABS_DOWNLOAD_URL=https://… npm run build`.
+
+## Architecture
+
+| Dossier | Rôle |
+| --- | --- |
+| `packages/audio-engine/dsp` | moteur en Rust : effets, instruments, mixeur, analyse |
+| `apps/web/public/sounds` | instruments enregistrés (MP3), chargés à la demande et gardés hors ligne |
+| `packages/audio-engine/src/banks.json` | découpage de ces fichiers : note, vélocité, variante, boucle, relâchement |
+| `tools/` | fabrication des banques à partir des enregistrements d'origine |
+| `packages/audio-engine/src` | AudioWorklet, synchronisation du projet, rendu hors ligne, encodeurs |
+| `packages/project-format` | modèle de projet, .newlabs, WAV, MIDI |
+| `packages/ui` | boutons rotatifs, faders, menus |
+| `apps/web` | site et studio (React, Zustand) |
+| `apps/desktop` | application Windows (Tauri 2) |
+
+La lecture et l'export passent par le même code WebAssembly : l'export sonne comme la lecture. Le catalogue d'effets vit dans `fx.rs` ; l'interface le lit, donc ajouter un effet dans ce fichier suffit pour le voir apparaître.
+
+La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises. Le cahier des charges citait aussi OPFS : il n'apportait rien ici et manque dans certains navigateurs.
+
+## Instruments enregistrés
+
+22 sons et 3 batteries jouent de vrais enregistrements ; les autres (808, basses synthé, pads, leads, cloches, chœur, batteries 808, trap et club) sont calculés par le moteur. Un son n'est téléchargé que s'il est utilisé, puis il reste dans le navigateur (IndexedDB). S'il est introuvable, un son de synthèse le remplace et un message l'indique.
+
+Pour ajouter un instrument : déclare ses prises dans `tools/sounds_list.py`, lance `python3 tools/build_sounds.py <sources> <sortie>`, copie les MP3 dans `apps/web/public/sounds` et `banks.json` dans `packages/audio-engine/src`, lance `python3 tools/level_banks.py apps/web/public/sounds packages/audio-engine/src/banks.json`, puis ajoute le son À LA FIN de `PATCHES` (les projets enregistrent son numéro) et dans `bank_of` (`dsp/src/inst.rs`).

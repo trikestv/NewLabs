@@ -1,0 +1,5 @@
+/// <reference types="vite/client" />
+declare module '*?b64' { const s: string; export default s; }
+declare module '*/core.js' { export const NLCore: any; }
+declare const __DOWNLOAD_URL__: string;
+interface Window { claude?: { use(n: string): Promise<any>; hot?: any }; __TAURI__?: any }

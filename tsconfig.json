@@ -1,0 +1,2 @@
+{ "compilerOptions": { "target": "ES2022", "lib": ["ES2023", "DOM", "DOM.Iterable"], "module": "ESNext", "moduleResolution": "bundler", "jsx": "react-jsx", "strict": true, "skipLibCheck": true, "noEmit": true, "allowImportingTsExtensions": true, "allowJs": true, "checkJs": false, "resolveJsonModule": true, "types": ["vite/client", "node"], "paths": { "@newlabs/*": ["./packages/*/src/index.ts"] } },
+  "include": ["apps/web/src", "packages/*/src", "tests"] }

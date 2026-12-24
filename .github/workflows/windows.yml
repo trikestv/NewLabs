@@ -1,0 +1,24 @@
+name: Application Windows
+on: { workflow_dispatch: {}, push: { tags: ['v*'] } }
+permissions: { contents: write }
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npm run desktop:build
+      - shell: pwsh
+        run: |
+          $r = 'apps/desktop/src-tauri/target/release'; mkdir out | Out-Null
+          Copy-Item (Get-ChildItem "$r/bundle/nsis/*.exe")[0] out/NewLabs-Setup.exe
+          mkdir portable | Out-Null; Copy-Item "$r/newlabs.exe" portable/NewLabs.exe; Copy-Item LICENSES.md portable/LICENSES.txt
+          Compress-Archive portable/* out/NewLabs-portable.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: NewLabs-Windows, path: out }
+      - if: startsWith(github.ref, 'refs/tags/')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        shell: pwsh
+        run: gh release create $env:GITHUB_REF_NAME out/NewLabs-Setup.exe out/NewLabs-portable.zip --title "NewLabs $env:GITHUB_REF_NAME" --generate-notes

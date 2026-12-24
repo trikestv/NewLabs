@@ -1,0 +1,2 @@
+import { defineConfig } from '@playwright/test';
+export default defineConfig({ testDir: 'tests/e2e', timeout: 90000, workers: 1, use: { baseURL: 'http://localhost:4173', channel: process.env.PW_CHANNEL, launchOptions: { executablePath: process.env.CHROME_PATH, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] }, permissions: ['microphone'], viewport: { width: 1360, height: 820 } }, webServer: { command: 'npm run preview -w @newlabs/web', port: 4173, reuseExistingServer: true } });
