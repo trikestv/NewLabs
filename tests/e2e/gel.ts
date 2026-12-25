@@ -1,0 +1,6 @@
+import type { Page, TestInfo } from '@playwright/test';
+/** Si un test dépasse son temps, dit où la page est bloquée : la pile JavaScript en cours, ou rien si le code n'y est pour rien. */
+export async function gel(page: Page, info: TestInfo) {
+  if (info.status !== 'timedOut') return; const say = (m: string) => console.log(`\n[gel] ${info.title} : ${m}`), late = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<null>(r => setTimeout(() => r(null), ms))]);
+  try { const c = await late(page.context().newCDPSession(page), 5000); if (!c) { say('le navigateur ne répond plus'); return; } const alive = await late(page.evaluate(() => 1).catch(() => null), 3000); say(alive ? 'la page répond' : 'la page est figée'); const hit = new Promise<any>(r => c.on('Debugger.paused', r)); void c.send('Debugger.enable').catch(() => {}); void c.send('Debugger.pause').catch(() => {}); const p = await late(hit, 5000); say(p ? 'pile : ' + p.callFrames.slice(0, 8).map((f: any) => `${f.functionName || '(anonyme)'} ${f.location.lineNumber}:${f.location.columnNumber}`).join(' < ') : 'aucun code JavaScript en cours'); if (p) void c.send('Debugger.resume').catch(() => {}); say('écran : ' + ((await late(page.locator('body').innerText().catch(() => ''), 3000)) ?? '').replace(/\s+/g, ' ').slice(0, 500)); } catch (e: any) { say(String(e?.message ?? e)); }
+}

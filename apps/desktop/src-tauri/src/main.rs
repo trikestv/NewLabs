@@ -74,10 +74,15 @@ async fn read_sound(app: AppHandle, dir: String, path: String) -> Result<Respons
 }
 
 fn main() {
+    let mut ctx = tauri::generate_context!();
+    // Essai automatique sur GitHub (tools/essai-windows.mjs) : ouvre le port de contrôle de WebView2, sur cette machine seulement.
+    if let Some(port) = std::env::var("NEWLABS_ESSAI_PORT").ok().and_then(|p| p.parse::<u16>().ok()) {
+        for w in &mut ctx.config_mut().app.windows { w.additional_browser_args = Some(format!("{} --remote-debugging-port={port}", w.additional_browser_args.as_deref().unwrap_or(""))); }
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Saving::default())
         .invoke_handler(tauri::generate_handler![save_file, save_open, save_chunk, save_close, sound_folders, add_sound_folders, remove_sound_folder, scan_sound_folder, read_sound])
-        .run(tauri::generate_context!())
+        .run(ctx)
         .expect("NewLabs n'a pas pu démarrer");
 }

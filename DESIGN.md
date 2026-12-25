@@ -1,0 +1,50 @@
+# Design de NewLabs
+
+Règles suivies par toute l'interface. Les valeurs sont dans `apps/web/src/style.css`, tout en haut.
+
+## Couleurs
+
+| Variable | Sombre | Clair | Usage |
+| --- | --- | --- | --- |
+| `--bg` | `#08080C` | `#F5F5F9` | fond de page, timeline |
+| `--pn` | `#111117` | `#FFFFFF` | panneaux, cartes, navigation |
+| `--hv`, `--h2`, `--kt` | gris de plus en plus clairs | | champ ou survol, appui, repère |
+| `--ac`, `--ac2`, `--acs` | violet | violet | action principale, élément actif, fond d'élément actif |
+| `--cy` | cyan | cyan foncé | données : ondes, notes |
+| `--rc`, `--ok` | rouge, vert | | enregistrement et danger, réussite |
+
+Le violet est réservé à ce qui se clique en premier ou à ce qui est actif. Les couleurs de piste ne servent qu'à reconnaître une piste.
+
+## Mesures
+
+- Espacements : multiples de 4 px. Dans une carte 16, entre cartes 12, entre sections 36.
+- Coins : 6 px pour un petit bouton ou un champ, 8 pour un bouton, 12 pour une carte ou un panneau, 16 pour le grand bloc de l'accueil.
+- Pas de bordure pour séparer : on change de fond. Une ligne `--line` seulement dans les listes de réglages.
+- Cible tactile : 40 px au moins sur téléphone, 44 pour la navigation.
+
+## Texte
+
+Inter pour tout, JetBrains Mono pour les valeurs. Titre de page 26 à 34 px, titre de section 19, corps 15, détail 13, minimum 11 dans le studio. Une phrase courte sous chaque titre dit à quoi sert la page. Un bouton dit ce qu'il fait (« Séparer le morceau », pas « Valider »).
+
+## Composants
+
+| Besoin | Classe ou composant |
+| --- | --- |
+| Titre de page, phrase, actions | `Head` (`Nav.tsx`) |
+| Action principale, secondaire, danger | `.btn`, `.btn.gh`, `.btn.dg`, tailles `.sm` et `.big` |
+| Bouton icône | `.ib`, avec `aria-label` et `title` (le `title` devient une infobulle) |
+| Carte cliquable | `.pick` dans `.picks.c2`, `.c3` ou `.c4` ; `.pr2` pour une carte en ligne |
+| Choix exclusif court, filtre | `.seg`, `.chips` |
+| Menu, fenêtre | `Menu`, `Pop`, `Modal` (`packages/ui`) |
+| Projet en miniature | `Mini` (`Accueil.tsx`) : les vrais clips, jamais un dessin inventé |
+| Travail long | `.iaprog` sur sa page, `Tasks` ailleurs, puis un message à la fin |
+
+## Tailles d'écran
+
+- Plus de 1100 px : colonne de navigation de 232 px.
+- De 761 à 1100 px : colonne étroite, icône et nom dessous.
+- 760 px et moins : barre du bas à cinq entrées, le reste dans « Plus ». Dans le studio, tempo, tonalité et export se déplient avec le bouton de réglages.
+
+## Aide
+
+Une visite guidée (`Guide.tsx`) se fait dans le vrai studio : chaque étape attend le geste, rien n'est simulé. Elle est proposée une fois, jamais imposée. `Ctrl+K` trouve toute page, action, effet ou instrument.
