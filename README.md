@@ -14,6 +14,7 @@ Studio de musique gratuit, en site web et en application Windows. Tout fonctionn
 - **Détection d'accords** : 14 types d'accords, basse, tonalité, tempo, moments exacts. Lecture ralentie sans changer la hauteur, corrections à la main, export PDF, texte et MIDI. Fonctionne sur un morceau ou sur une piste séparée.
 - **Mastering** : 8 styles calés en LUFS, comparaison à volume égal.
 - **Import** : WAV, MP3, OGG, FLAC, M4A, MIDI, .newlabs. **Export** : WAV, MP3, FLAC, MIDI, pistes séparées, .newlabs, plus OGG et M4A si le navigateur sait les encoder.
+- **Prise en main** : accueil qui reprend le dernier projet, visites guidées dans le vrai studio, recherche rapide `Ctrl+K`, infobulles avec les raccourcis, français et anglais, thème sombre et clair.
 
 ## Pas encore fait
 
@@ -46,13 +47,13 @@ npm run build && npm run test:e2e   # scénarios complets dans Chrome
 
 Sous Windows, avec les Build Tools C++ de Microsoft : `npm run desktop:build`. L'installateur sort dans `apps/desktop/src-tauri/target/release/bundle/nsis`.
 
-Sans PC Windows : pousse sur `main`. Le workflow `.github/workflows/windows.yml` lance les tests, compile sur Windows, puis crée une release avec l'installateur et la version portable. Si la version du dépôt est déjà sortie, il prend la suivante (1.3.0 → 1.3.1). Un push qui ne touche que les `.md`, `tests/` ou `.github/` ne crée pas de release. Pour choisir un numéro : `node tools/version.mjs 1.4.0`.
+Sans PC Windows : pousse sur `main`. Le workflow `.github/workflows/windows.yml` lance les tests, compile sur Windows, puis crée une release avec l'installateur et la version portable. Si la version du dépôt est déjà sortie, il prend la suivante (1.3.0 → 1.3.1). Un push qui ne touche que les `.md`, `tests/` ou `.github/` ne crée pas de release. Avant la release, `tools/essai-windows.mjs` installe le setup sur Windows, lance l'application et s'en sert. Pour choisir un numéro : `node tools/version.mjs 1.4.0`.
 
 Depuis Linux : installe `mingw-w64` et `nsis`, puis `sh apps/desktop/build-linux.sh`.
 
 ## Mettre le site en ligne
 
-`npm run build`, puis envoie `apps/web/dist` sur n'importe quel hébergeur statique (GitHub Pages, Cloudflare Pages, Netlify, Nginx). Le micro exige le HTTPS. Pour que la séparation utilise tous les cœurs du processeur quand il n'y a pas de carte graphique, l'hébergeur doit envoyer `Cross-Origin-Opener-Policy: same-origin` et `Cross-Origin-Embedder-Policy: require-corp` ; sans eux, tout marche mais plus lentement. Pour activer le bouton de téléchargement, compile avec `NEWLABS_DOWNLOAD_URL=https://… npm run build`.
+`npm run build`, puis envoie `apps/web/dist` sur n'importe quel hébergeur statique (GitHub Pages, Cloudflare Pages, Netlify, Nginx). Le micro exige le HTTPS. Pour que la séparation utilise tous les cœurs du processeur quand il n'y a pas de carte graphique, l'hébergeur doit envoyer `Cross-Origin-Opener-Policy: same-origin` et `Cross-Origin-Embedder-Policy: require-corp` ; sans eux, tout marche mais plus lentement. Le bouton de téléchargement pointe vers la dernière release de ce dépôt ; pour une autre adresse, compile avec `NEWLABS_DOWNLOAD_URL=https://… npm run build`.
 
 ## Architecture
 
@@ -72,6 +73,12 @@ Depuis Linux : installe `mingw-w64` et `nsis`, puis `sh apps/desktop/build-linux
 La lecture et l'export passent par le même code WebAssembly : l'export sonne comme la lecture. Le catalogue d'effets vit dans `fx.rs` ; l'interface le lit, donc ajouter un effet dans ce fichier suffit pour le voir apparaître.
 
 La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises. Le cahier des charges citait aussi OPFS : il n'apportait rien ici et manque dans certains navigateurs.
+
+## Pages et aide
+
+- `App.tsx` : pages et aiguillage. `Nav.tsx` : navigation des trois tailles d'écran, page « Outils IA », tâches en cours. `Accueil.tsx` : accueil et miniature de projet. `Sons.tsx` : pages Instruments et Effets.
+- `Guide.tsx` : infobulles, visites guidées (`TOURS`, une étape = un élément, un texte, une condition), recherche rapide.
+- Les règles visuelles sont dans [DESIGN.md](DESIGN.md).
 
 ## Studio
 

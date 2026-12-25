@@ -32,13 +32,9 @@ jobs:
           Copy-Item (Get-ChildItem "$r/bundle/nsis/*.exe")[0] out/NewLabs-Setup.exe
           mkdir portable | Out-Null; Copy-Item "$r/newlabs.exe" portable/NewLabs.exe; Copy-Item LICENSES.md portable/LICENSES.txt
           Compress-Archive portable/* out/NewLabs-portable.zip
-      # Lance la vraie application sur Windows : démarrage, son, accords, puis séparation avec le vrai modèle.
-      - run: node tools/essai-windows.mjs apps/desktop/src-tauri/target/release/newlabs.exe
-        timeout-minutes: 15
-        continue-on-error: true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: essai-windows, path: essai, if-no-files-found: ignore }
+      # Installe le vrai setup, lance l'application et s'en sert : démarrage, son, accords, puis séparation avec le vrai modèle.
+      - run: node tools/essai-windows.mjs out/NewLabs-Setup.exe
+        timeout-minutes: 20
       - uses: actions/upload-artifact@v4
         with: { name: NewLabs-Windows, path: out }
   release:

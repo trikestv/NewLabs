@@ -1,6 +1,6 @@
 [package]
 name = "newlabs"
-version = "1.8.0"
+version = "1.9.0"
 edition = "2021"
 license = "MIT"
 description = "NewLabs, studio de musique gratuit"
