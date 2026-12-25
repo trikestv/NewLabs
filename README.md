@@ -10,6 +10,8 @@ Studio de musique gratuit, en site web et en application Windows. Tout fonctionn
 - **Édition** : couper, étirer, transposer, inverser, fondus et fondus enchaînés, automation de chaque réglage, annuler/rétablir (200 étapes).
 - **Instruments** : 46 sons, 12 batteries, sons personnels sur les pads, sampler avec découpage automatique, éditeur de notes (longueur, force, pinceau, ciseaux), clavier MIDI USB, dossiers de sons dans l'application Windows.
 - **90 effets**, dont [12 inventions NewLabs](INVENTIONS.md), avec réglages prêts, 159 presets modifiables, micro mono rendu stéréo, correction de justesse avec formants, sidechain, bus et envois.
+- **Séparation IA** : voix et instrumental, 4 ou 6 pistes (voix, batterie, basse, guitare, piano, autres), sur l'appareil. Écoute synchronisée, muet, solo, boucle, export WAV, MP3 et ZIP, ouverture dans le studio.
+- **Détection d'accords** : 14 types d'accords, basse, tonalité, tempo, moments exacts. Lecture ralentie sans changer la hauteur, corrections à la main, export PDF, texte et MIDI. Fonctionne sur un morceau ou sur une piste séparée.
 - **Mastering** : 8 styles calés en LUFS, comparaison à volume égal.
 - **Import** : WAV, MP3, OGG, FLAC, M4A, MIDI, .newlabs. **Export** : WAV, MP3, FLAC, MIDI, pistes séparées, .newlabs, plus OGG et M4A si le navigateur sait les encoder.
 
@@ -18,6 +20,7 @@ Studio de musique gratuit, en site web et en application Windows. Tout fonctionn
 - **Comptes, cloud, collaboration, communauté** (phases 9 et 10) : il faut un projet Supabase.
 - **Moteur audio natif dans l'exe** (cpal, WASAPI exclusif, ASIO) : l'application utilise WebView2, donc la latence de Chrome. L'objectif de 15 ms aller-retour n'est pas atteint. Le crate `newlabs-dsp` compile déjà en natif, c'est la base pour le faire.
 - **Signature de l'exe** : Windows SmartScreen affiche un avertissement.
+- **Séparer les cordes ou les cuivres** : aucun modèle libre fiable ne le fait, ils restent dans « Autres ». La piste de piano est la plus fragile du modèle.
 - Les effets sont testés par mesure, pas à l'oreille : les réglages d'usine méritent une écoute.
 
 ## Installer et lancer
@@ -49,7 +52,7 @@ Depuis Linux : installe `mingw-w64` et `nsis`, puis `sh apps/desktop/build-linux
 
 ## Mettre le site en ligne
 
-`npm run build`, puis envoie `apps/web/dist` sur n'importe quel hébergeur statique (GitHub Pages, Cloudflare Pages, Netlify, Nginx). Le micro exige le HTTPS. Pour activer le bouton de téléchargement, compile avec `NEWLABS_DOWNLOAD_URL=https://… npm run build`.
+`npm run build`, puis envoie `apps/web/dist` sur n'importe quel hébergeur statique (GitHub Pages, Cloudflare Pages, Netlify, Nginx). Le micro exige le HTTPS. Pour que la séparation utilise tous les cœurs du processeur quand il n'y a pas de carte graphique, l'hébergeur doit envoyer `Cross-Origin-Opener-Policy: same-origin` et `Cross-Origin-Embedder-Policy: require-corp` ; sans eux, tout marche mais plus lentement. Pour activer le bouton de téléchargement, compile avec `NEWLABS_DOWNLOAD_URL=https://… npm run build`.
 
 ## Architecture
 
@@ -58,7 +61,8 @@ Depuis Linux : installe `mingw-w64` et `nsis`, puis `sh apps/desktop/build-linux
 | `packages/audio-engine/dsp` | moteur en Rust : effets, instruments, mixeur, analyse |
 | `apps/web/public/sounds` | instruments enregistrés (MP3), chargés à la demande et gardés hors ligne |
 | `packages/audio-engine/src/banks.json` | découpage de ces fichiers : note, vélocité, variante, boucle, relâchement |
-| `tools/` | fabrication des banques à partir des enregistrements d'origine |
+| `apps/web/public/modeles` | modèles d'IA : graphe de séparation, poids des accords |
+| `tools/` | fabrication des banques et des modèles à partir des fichiers d'origine |
 | `packages/audio-engine/src` | AudioWorklet, synchronisation du projet, rendu hors ligne, encodeurs |
 | `packages/project-format` | modèle de projet, .newlabs, WAV, MIDI |
 | `packages/ui` | boutons rotatifs, faders, menus |
@@ -81,6 +85,14 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 - `Viz.tsx` : visuel animé de chaque effet, dessiné avec les formules du moteur (`dsp/src/fx.rs`). Si une formule change là-bas, change-la aussi ici. Rien ne s'anime à l'arrêt ni si le système demande moins de mouvement.
 - `icons.tsx` : vignette et description de chaque effet et de chaque son. Un test échoue si l'un d'eux n'a pas de fiche.
 - Fondus : `fadeShape` (`packages/project-format`) et `fade` (`dsp/src/engine.rs`) doivent rester identiques.
+
+## Outils IA
+
+- `Ia.tsx` : les deux pages. `ia.ts` : état et actions, qui continuent quand on change de page. La dernière séparation et la dernière liste d'accords sont gardées dans IndexedDB.
+- `sep.worker.ts` : télécharge et vérifie le modèle, puis le fait tourner avec ONNX Runtime Web sur la carte graphique (WebGPU), sinon sur le processeur. `separation.ts` : transformée de Fourier, fenêtres de 7,8 s qui se recouvrent, raccords, WAV et ZIP.
+- Mémoire : environ 540 Mo pour le modèle, puis 4 octets par échantillon et par piste. Le mode d'exécution « parallel » est voulu : sans lui, le moteur garde 1,8 Go.
+- `dsp/src/chords.rs` : spectre, accordage, temps et réseau BTC. `accords.worker.ts` l'appelle, `theorie.ts` écrit les noms, les notes et la tonalité, `exportAccords.ts` fabrique le PDF, le texte et le MIDI, `lecteur.ts` joue les pistes ensemble.
+- Refaire les modèles : `tools/build_stems.py`, `tools/build_chords.py`. `tools/build_jouet.py` fabrique le petit réseau des tests.
 
 ## Instruments enregistrés
 

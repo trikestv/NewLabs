@@ -7,4 +7,6 @@ export const newlabs = (): Plugin => ({ name: 'newlabs', enforce: 'pre',
   load(id) { if (id.endsWith('.wasm?b64')) return `export default ${JSON.stringify(fs.readFileSync(id.slice(0, -4)).toString('base64'))}`; },
   configureServer(s) { s.middlewares.use((q, r, n) => { if (q.url?.split('?')[0].endsWith('/nl-worklet.js')) { r.setHeader('Content-Type', 'text/javascript'); r.end(worklet()); } else n(); }); },
   generateBundle() { this.emitFile({ type: 'asset', fileName: 'nl-worklet.js', source: worklet() }); } });
-export default defineConfig({ base: './', plugins: [newlabs(), react()], define: { __DOWNLOAD_URL__: JSON.stringify(process.env.NEWLABS_DOWNLOAD_URL ?? '') }, build: { target: 'es2022', chunkSizeWarningLimit: 3000, assetsInlineLimit: 0 }, server: { port: 5173 } });
+/** Isolation du site : permet au calcul IA sur processeur d'utiliser plusieurs cœurs. À reproduire chez l'hébergeur (voir README). */
+const headers = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
+export default defineConfig({ base: './', worker: { format: 'es' }, preview: { headers }, plugins: [newlabs(), react()], define: { __DOWNLOAD_URL__: JSON.stringify(process.env.NEWLABS_DOWNLOAD_URL ?? '') }, build: { target: 'es2022', chunkSizeWarningLimit: 3000, assetsInlineLimit: 0 }, server: { port: 5173, headers } });

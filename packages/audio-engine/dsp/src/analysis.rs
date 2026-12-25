@@ -15,7 +15,7 @@ impl Lufs {
 }
 fn mono(s: &Sample) -> Vec<f32> { let n = s.len(); if s.ch.len() == 1 { s.ch[0].clone() } else { (0..n).map(|i| 0.5 * (s.ch[0][i] + s.ch[1][i])).collect() } }
 /// Flux spectral : (enveloppe d'attaques, durée d'un pas en s).
-fn onset(s: &Sample) -> (Vec<f32>, f32) {
+pub(crate) fn onset(s: &Sample) -> (Vec<f32>, f32) {
     let x = mono(s); let n = 1024; let hop = 256; let f = Fft::new(n); let mut prev = vec![0f32; n / 2]; let mut o = vec![]; let (mut re, mut im) = (vec![0.0; n], vec![0.0; n]); let win: Vec<f32> = (0..n).map(|i| 0.5 - 0.5 * (TAU * i as f32 / n as f32).cos()).collect(); let mut p = 0;
     while p + n <= x.len() { for i in 0..n { re[i] = x[p + i] * win[i]; im[i] = 0.0; } f.run(&mut re, &mut im, false); let mut v = 0.0; for k in 1..n / 2 { let m = (1.0 + 60.0 * (re[k] * re[k] + im[k] * im[k]).sqrt()).ln(); v += (m - prev[k]).max(0.0); prev[k] = m; } o.push(v); p += hop; }
     (o, hop as f32 / s.sr)

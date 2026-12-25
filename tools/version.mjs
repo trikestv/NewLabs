@@ -11,7 +11,7 @@ if (v === '--libre') {
   while (pris.has('v' + v)) v = v.replace(/\d+$/, n => +n + 1);
 }
 if (!/^\d+\.\d+\.\d+$/.test(v ?? '')) { console.error('Usage : node tools/version.mjs 1.4.0 | --libre'); process.exit(1); }
-const N = '\\d+\\.\\d+\\.\\d+', json = [new RegExp(`("version": ")${N}`), `$1${v}`];
+const N = '\\d+\\.\\d+\\.\\d+', json = [new RegExp(`("version": ?")${N}`), `$1${v}`];
 const changer = (f, ...regles) => { let s = lire(f); for (const [re, par] of regles) { if (!re.test(s)) throw new Error('Version introuvable dans ' + f); re.lastIndex = 0; s = s.replace(re, par); } writeFileSync(new URL(f, racine), s); };
 for (const f of ['package.json', 'apps/web/package.json', D + 'package.json', T + 'tauri.conf.json']) changer(f, json);
 changer(T + 'Cargo.toml', [new RegExp(`^(version = ")${N}`, 'm'), `$1${v}`]);

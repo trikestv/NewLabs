@@ -61,3 +61,14 @@ fn smp(id: usize) -> Option<Rc<Sample>> { e().smp.get(id).cloned().flatten() }
 x!(an_bpm(id: usize) -> f32 { smp(id).map_or(0.0, |s| analysis::bpm(&s)) }); x!(an_key(id: usize) -> i32 { smp(id).map_or(-1, |s| analysis::key(&s)) }); x!(an_slices(id: usize, sens: f32, max: usize) -> usize { res(smp(id).map_or(vec![], |s| analysis::slices(&s, sens, max))) });
 x!(an_loud(id: usize) -> f32 { smp(id).map_or(-70.0, |s| { let mut l = analysis::Lufs::new(s.sr); l.run(&s.ch[0], s.ch.get(1).unwrap_or(&s.ch[0])); l.gated() }) });
 x!(an_stretch(id: usize, dst: usize, ratio: f32, semi: f32) { if let Some(s) = smp(id) { let o = analysis::stretch(&s, ratio, semi); let k = e(); if k.smp.len() <= dst { k.smp.resize_with(dst + 1, || None); } k.smp[dst] = Some(Rc::new(o)); } }); x!(an_flac(id: usize, bits: u32) -> usize { txt(smp(id).map_or(vec![], |s| analysis::flac(&s, bits))) });
+// Accords : charger les poids, préparer le morceau, avancer par fenêtres, lire le résultat.
+static mut NET: Option<crate::chords::Net> = None; static mut SONG: Option<crate::chords::Song> = None;
+#[allow(static_mut_refs)] #[no_mangle] pub extern "C" fn ch_ptr(n: usize) -> *mut u8 { unsafe { TXT = vec![0; n]; TXT.as_mut_ptr() } }
+#[allow(static_mut_refs)] #[no_mangle] pub extern "C" fn ch_load() -> u32 { unsafe { NET = crate::chords::Net::new(&TXT); TXT = Vec::new(); NET.is_some() as u32 } }
+#[allow(static_mut_refs)] #[no_mangle] pub extern "C" fn ch_begin(id: usize) -> u32 { unsafe { SONG = smp(id).map(|s| crate::chords::Song::new(&s)); SONG.is_some() as u32 } }
+#[allow(static_mut_refs)] #[no_mangle] pub extern "C" fn ch_step() -> f32 { unsafe { match (&NET, &mut SONG) { (Some(n), Some(s)) => s.step(n), _ => -1.0 } } }
+#[allow(static_mut_refs)] #[no_mangle] pub extern "C" fn ch_read(lv: u32, stay: f32) -> usize { unsafe { match &SONG { Some(s) => txt(s.read(lv, stay).into_bytes()), _ => 0 } } }
+/// Remplace les temps trouvés par ceux du morceau complet (utile pour une piste séparée, qui n'a pas de batterie).
+#[allow(static_mut_refs)] #[no_mangle] pub extern "C" fn ch_beats(n: usize, bpm: f32) { unsafe { if let Some(s) = &mut SONG { s.beats = buf()[..n].iter().map(|v| *v as f32).collect(); s.bpm = bpm; } } }
+/// Tempo puis temps d'un son : [bpm, t0, t1…] en secondes.
+#[no_mangle] pub extern "C" fn ch_tempo(id: usize) -> usize { match smp(id) { Some(s) => { let b = analysis::bpm(&s); let mut v = vec![b]; v.extend(crate::chords::beats(&s, b)); res(v) } None => 0 } }

@@ -31,6 +31,25 @@ Tous viennent d'enregistrements publiés sous licence CC0 1.0 (domaine public). 
 
 Dépôts : `github.com/sonic-pi-net/sonic-pi` (dossier `etc/samples`), `github.com/sgossner/VSCO-2-CE`, `github.com/sgossner/VCSL`, `github.com/sfzinstruments/virtuosity_drums`, `github.com/freepats/spanish-classical-guitar`, `github.com/sfzinstruments/karoryfer.*`.
 
+## Modèles d'IA
+
+| Modèle | Usage | Origine | Licence |
+| --- | --- | --- | --- |
+| HTDemucs 6 pistes (`htdemucs_6s`) | séparation d'un morceau | Meta, `github.com/facebookresearch/demucs`. Export ONNX : StemSplit, `huggingface.co/StemSplitio/htdemucs-6s-onnx` | MIT |
+| BTC, vocabulaire large | détection d'accords | Jonggwon Park et al., ISMIR 2019, `github.com/jayg996/BTC-ISMIR19` | MIT |
+
+- `apps/web/public/modeles/pistes.onnx` est le graphe HTDemucs allégé par `tools/build_stems.py`. Les poids ne sont pas dans ce dépôt : l'application les télécharge depuis Hugging Face à la première séparation, puis vérifie leur empreinte SHA-256 (`pistes.json`).
+- `apps/web/public/modeles/accords.bin` contient les poids de BTC convertis par `tools/build_chords.py`. Le calcul est réécrit en Rust dans `dsp/src/chords.rs`.
+- Meta publie le code et les poids de Demucs dans un dépôt sous licence MIT, sans licence séparée pour les poids. Les morceaux d'entraînement ne sont pas redistribués.
+
+Texte de la licence MIT, valable pour ces deux modèles, avec leurs mentions : « Copyright (c) Meta Platforms, Inc. and affiliates. » (Demucs) et « Copyright (c) 2019 Jonggwon Park » (BTC).
+
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 ## Logiciels
 
 | Composant | Usage | Licence |
@@ -41,6 +60,7 @@ Dépôts : `github.com/sonic-pi-net/sonic-pi` (dossier `etc/samples`), `github.c
 | fflate | archives .newlabs et .zip | MIT |
 | @breezystack/lamejs | export MP3 | LGPL-3.0 (module séparé, chargé à la demande) |
 | Mediabunny | export OGG et M4A | MPL-2.0 (module séparé, chargé à la demande) |
+| ONNX Runtime Web (Microsoft) | exécute le modèle de séparation | MIT |
 | Inter, JetBrains Mono | polices | SIL OFL 1.1 |
 | Tauri 2, tauri-plugin-dialog | application Windows | MIT ou Apache-2.0 |
 | percent-encoding | noms de fichiers | MIT ou Apache-2.0 |

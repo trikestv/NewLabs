@@ -1,8 +1,8 @@
 // Pas de console en version finale sous Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod sounds;
-use std::path::PathBuf;
-use tauri::{ipc::{InvokeBody, Request, Response}, AppHandle, Manager};
+use std::{fs::File, io::Write, path::PathBuf, sync::Mutex};
+use tauri::{ipc::{InvokeBody, Request, Response}, AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 /// Ouvre « Enregistrer sous » et écrit le fichier choisi. Renvoie son chemin, ou None si l'utilisateur annule.
@@ -18,6 +18,29 @@ async fn save_file(app: AppHandle, request: Request<'_>) -> Result<Option<String
         None => Ok(None),
     }
 }
+
+/// Fichier en cours d'écriture morceau par morceau : un ZIP de pistes peut dépasser 500 Mo.
+#[derive(Default)]
+struct Saving(Mutex<Option<File>>);
+
+/// Ouvre « Enregistrer sous » et prépare le fichier. Renvoie son chemin, ou None si l'utilisateur annule.
+#[tauri::command]
+async fn save_open(app: AppHandle, st: State<'_, Saving>, name: String) -> Result<Option<String>, String> {
+    let ext = name.rsplit('.').next().unwrap_or("").to_string();
+    let path = app.dialog().file().set_file_name(&name).add_filter(ext.to_uppercase(), &[ext.as_str()]).blocking_save_file();
+    let Some(p) = path.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    *st.0.lock().map_err(|e| e.to_string())? = Some(File::create(&p).map_err(|e| e.to_string())?);
+    Ok(Some(p.display().to_string()))
+}
+
+#[tauri::command]
+fn save_chunk(st: State<'_, Saving>, request: Request<'_>) -> Result<(), String> {
+    let InvokeBody::Raw(b) = request.body() else { return Err("données invalides".into()) };
+    st.0.lock().map_err(|e| e.to_string())?.as_mut().ok_or("aucun fichier ouvert")?.write_all(b).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn save_close(st: State<'_, Saving>) -> Result<(), String> { st.0.lock().map_err(|e| e.to_string())?.take().ok_or("aucun fichier ouvert")?.flush().map_err(|e| e.to_string()) }
 
 fn list(app: &AppHandle) -> Result<PathBuf, String> { Ok(app.path().app_config_dir().map_err(|e| e.to_string())?.join("dossiers.txt")) }
 /// Dossiers de sons : chemin, et vrai s'il existe encore (disque débranché, dossier déplacé…).
@@ -53,7 +76,8 @@ async fn read_sound(app: AppHandle, dir: String, path: String) -> Result<Respons
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![save_file, sound_folders, add_sound_folders, remove_sound_folder, scan_sound_folder, read_sound])
+        .manage(Saving::default())
+        .invoke_handler(tauri::generate_handler![save_file, save_open, save_chunk, save_close, sound_folders, add_sound_folders, remove_sound_folder, scan_sound_folder, read_sound])
         .run(tauri::generate_context!())
         .expect("NewLabs n'a pas pu démarrer");
 }
