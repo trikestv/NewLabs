@@ -1,0 +1,48 @@
+{
+ "name": "NewLabs",
+ "short_name": "NewLabs",
+ "description": "Studio de musique gratuit : enregistre, compose, mixe, publie.",
+ "lang": "fr",
+ "start_url": "./#accueil",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#0E0F1A",
+ "theme_color": "#0E0F1A",
+ "categories": [
+  "music",
+  "entertainment"
+ ],
+ "icons": [
+  {
+   "src": "icone-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icone-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icone-pleine-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "Studio",
+   "url": "./#studio"
+  },
+  {
+   "name": "Écouter",
+   "url": "./#ecouter"
+  },
+  {
+   "name": "Communauté",
+   "url": "./#communaute"
+  }
+ ]
+}

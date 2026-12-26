@@ -8,7 +8,7 @@ export function applyOps(d, L) {
   for (const o of L) { if (!obj(o)) continue; const t = o.tid !== undefined ? tr(o.tid) : null;
     if (o.o === 'p' && FIELDS.includes(o.k)) { if (o.v === undefined || o.v === null) delete d[o.k]; else d[o.k] = o.v; }
     else if (o.o === 't' && t && T.includes(o.k)) { if (o.v === undefined || o.v === null) delete t[o.k]; else t[o.k] = o.v; }
-    else if (o.o === 't+' && obj(o.v) && tid(o.v.id) && o.v.id > 0 && Array.isArray(o.v.clips) && d.tracks.length < 500) { const i = d.tracks.findIndex(x => x.id === o.v.id); if (i >= 0) d.tracks[i] = o.v; else d.tracks.push(o.v); }
+    else if (o.o === 't+' && obj(o.v) && tid(o.v.id) && o.v.id > 0 && Array.isArray(o.v.clips) && d.tracks.length < 500) { const i = d.tracks.findIndex(x => x.id === o.v.id); const v = { arm: false, solo: false, ...o.v }; if (i >= 0) d.tracks[i] = v; else d.tracks.push(v); }
     else if (o.o === 't-' && tid(o.tid) && o.tid > 0) { const n = d.tracks.length; d.tracks = d.tracks.filter(x => x.id !== o.tid); if (d.tracks.length === n) continue; }
     else if (o.o === 'ord' && Array.isArray(o.v)) { const at = new Map(o.v.map((x, i) => [x, i])); d.tracks.sort((a, b) => (at.get(a.id) ?? 1e6) - (at.get(b.id) ?? 1e6)); }
     else if (o.o === 'c' && t && obj(o.v) && id(o.v.id) && t.clips.length < 5000) { const i = t.clips.findIndex(x => x.id === o.v.id); if (i >= 0) t.clips[i] = o.v; else t.clips.push(o.v); }
