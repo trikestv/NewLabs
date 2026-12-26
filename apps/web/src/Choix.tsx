@@ -1,6 +1,6 @@
 // Choix d'un instrument ou d'une batterie : la liste vit dans le panneau, à côté des réglages, et s'ouvre aussi en grand.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as KE } from 'react'; import { History, Loader, Maximize2, Pause, Play, Star, Undo2 } from 'lucide-react'; import { host, INST, progress } from '@newlabs/audio-engine'; import { flatNotes, type Note, type Track } from '@newlabs/project-format';
-import * as A from './store.ts'; import { get, put, useS, useT } from './store.ts'; import { db } from './db.ts'; import { scatCol, SCATS, SNI, Tile } from './icons.tsx'; import { noteOff, noteOn } from './Studio.tsx';
+import * as A from './store.ts'; import { get, put, useS, useT } from './store.ts'; import { db } from './db.ts'; import { scatCol, SCATS, SNI, Tile } from './icons.tsx'; import { demo, noteOff, noteOn } from './Studio.tsx';
 
 const nz = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 /** Sons classés par famille, dans l'ordre affiché partout. */
@@ -15,9 +15,9 @@ let turn = 0; const held: { tid: number; n: number }[] = [], timers: ReturnType<
 export function hush() { turn++; timers.splice(0).forEach(clearTimeout); held.splice(0).forEach(x => noteOff(x.tid, x.n)); }
 /** Fait entendre le son de la piste avec ses propres notes. Si le morceau tourne déjà, il s'entend dedans : rien à ajouter. */
 export async function audition(tid: number) {
-  hush(); const k = turn, p = get().project, t = p && A.tr(p, tid); if (!t || (!t.synth && !t.drums)) return; try { await host.start(); } catch { return; } await host.ready({ ...p, tracks: [t] }); if (k !== turn || get().playing) return;
+  demo.stop = hush; hush(); const k = turn, p = get().project, t = p && A.tr(p, tid); if (!t || (!t.synth && !t.drums)) return; try { await host.start(); } catch { return; } await host.ready({ ...p, tracks: [t] }); if (k !== turn || get().playing) return;
   const own = t.clips.filter(c => c.kind === 'midi' && !c.mute && c.notes.length).sort((a, b) => a.start - b.start)[0], all = own ? flatNotes(own).sort((a, b) => a.s - b.s) : [], a = all[0]?.s ?? 0, sec = 60 / Math.max(70, p.bpm), L = own ? all.filter(n => n.s < a + 4).slice(0, 24).map(n => ({ s: n.s - a, d: Math.min(n.e - n.s, 4), n: n.n, v: n.v })) : phrase(soundOf(t).cat, !!t.drums);
-  for (const n of L) timers.push(setTimeout(() => { const h = { tid, n: n.n }; held.push(h); noteOn(tid, n.n, n.v); timers.push(setTimeout(() => { const i = held.indexOf(h); if (i >= 0) { held.splice(i, 1); noteOff(tid, n.n); } }, n.d * sec * 950)); }, n.s * sec * 1000));
+  for (const n of L) timers.push(setTimeout(() => { const h = { tid, n: n.n }; held.push(h); noteOn(tid, n.n, n.v, true); timers.push(setTimeout(() => { const i = held.indexOf(h); if (i >= 0) { held.splice(i, 1); noteOff(tid, n.n); } }, n.d * sec * 950)); }, n.s * sec * 1000));
 }
 /** Change le son de la piste. Son nom suit, tant que tu ne l'as pas renommée toi-même. */
 export function setSound(tid: number, i: number, merge = 'snd') {

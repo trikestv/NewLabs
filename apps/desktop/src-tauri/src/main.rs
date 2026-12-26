@@ -73,6 +73,14 @@ async fn read_sound(app: AppHandle, dir: String, path: String) -> Result<Respons
     let p = sounds::resolve(&sounds::load(&list(&app)?), &dir, &path)?; std::fs::read(p).map(Response::new).map_err(|e| e.to_string())
 }
 
+/// Donne à la barre des tâches et à Alt+Tab la grande icône rangée dans l'exe (Tauri ne règle que la petite).
+#[cfg(windows)]
+fn big_icon(w: &tauri::WebviewWindow) {
+    use windows::{core::PCWSTR, Win32::{Foundation::{LPARAM, WPARAM}, System::LibraryLoader::GetModuleHandleW, UI::WindowsAndMessaging::{LoadImageW, SendMessageW, ICON_BIG, IMAGE_ICON, LR_SHARED, WM_SETICON}}};
+    let Ok(h) = w.hwnd() else { return };
+    unsafe { if let Ok(m) = GetModuleHandleW(None) { if let Ok(i) = LoadImageW(Some(m.into()), PCWSTR(32512 as *const u16), IMAGE_ICON, 48, 48, LR_SHARED) { SendMessageW(h, WM_SETICON, Some(WPARAM(ICON_BIG as usize)), Some(LPARAM(i.0 as isize))); } } }
+}
+
 fn main() {
     let mut ctx = tauri::generate_context!();
     // Essai automatique sur GitHub (tools/essai-windows.mjs) : ouvre le port de contrôle de WebView2, sur cette machine seulement.
@@ -82,6 +90,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Saving::default())
+        .setup(|_app| { #[cfg(windows)] if let Some(w) = _app.get_webview_window("main") { big_icon(&w); } Ok(()) })
         .invoke_handler(tauri::generate_handler![save_file, save_open, save_chunk, save_close, sound_folders, add_sound_folders, remove_sound_folder, scan_sound_folder, read_sound])
         .run(ctx)
         .expect("NewLabs n'a pas pu démarrer");
