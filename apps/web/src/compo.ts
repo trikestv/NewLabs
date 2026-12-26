@@ -58,7 +58,7 @@ export function genMelody(N: Net, C: number[], o: { voice: Voice; key: number; g
 /** Styles appris par le réseau de batterie, dans son ordre. */
 export const DSTYLE: [string, string][] = [['Rock', 'Rock'], ['Funk', 'Funk'], ['Jazz', 'Jazz'], ['Hip-hop', 'Hip-hop'], ['Latin', 'Latin'], ['Soul', 'Soul'], ['Afro-cubain', 'Afro-Cuban'], ['Punk', 'Punk'], ['Nouvelle-Orléans', 'New Orleans'], ['Country', 'Country'], ['Pop', 'Pop'], ['Reggae', 'Reggae'], ['Gospel', 'Gospel'], ['Dance', 'Dance'], ['Afrobeat', 'Afrobeat'], ['Blues', 'Blues']];
 /** Du réseau aux pads du studio : grosse caisse, caisse claire, charlestons, toms, crash, ride. */
-const DPAD = [36, 38, 42, 44, 40, 41, 41, 45, 46];
+const DPAD = [36, 38, 43, 44, 40, 41, 42, 45, 46];
 export function genDrums(N: Net, o: { bars: number; style: number; temp: number; dens: number; fill: boolean; rnd: Rnd; human: number }): Ev[] {
   const L = N['L'].d, S = (o.bars + 1) * 16, H: Float32Array[] = [], V: Float32Array[] = [], z = new Float32Array(9), E: Ev[] = []; let h: Float32Array = new Float32Array(size(N));
   for (let i = 0; i < S; i++) { const end = o.fill && i >= S - 8, g = (A: Float32Array[], k: number) => A[i - k] ?? z; let l: Float32Array; [l, h] = stepDru(N, h, cat([g(H, 1), g(V, 1), g(H, 16), g(H, 32)]), i % 16, (i >> 4) % 4, o.style + (end ? 17 : 0)); const x = new Float32Array(9), v = new Float32Array(9);
@@ -67,6 +67,19 @@ export function genDrums(N: Net, o: { bars: number; style: number; temp: number;
     if (i >= 16) for (let k = 0; k < 9; k++) if (x[k] && !(k === 2 && x[3])) E.push({ s: Math.max(0, (i - 16 + Math.tanh(l[18 + k]) * 0.5 * o.human) / 4), d: 0.25, n: DPAD[k], v: Math.max(0.12, Math.min(1, v[k] * (1 + (o.rnd() - 0.5) * 0.16 * o.human))) }); }
   return E;
 }
+// ── Choix ── le réseau écrit plusieurs essais ; on garde celui qui respecte le mieux quelques repères d'écriture (temps forts, densité, notes de l'accord).
+export function best<X>(n: number, make: () => X, score: (x: X) => number): X { let b = make(), s = score(b); for (let i = 1; i < n; i++) { const x = make(), v = score(x); if (v > s) { b = x; s = v; } } return b; }
+export function scoreDrums(E: Ev[], bars: number, style: number): number {
+  const at = (n: number[], bar: number, st: number) => E.some(e => n.includes(e.n) && Math.round(e.s * 4) === bar * 16 + st), per = (n: number[]) => E.filter(e => n.includes(e.n)).length / bars, back = ![2, 4, 6, 8, 11, 14].includes(style); let s = 0; for (let b = 0; b < bars; b++) { if (at([36], b, 0)) s += 1; if (back) s += (at([38, 39], b, 4) ? 1 : -0.5) + (at([38, 39], b, 12) ? 1 : -0.5); }
+  s = (s / bars) * 2; const k = per([36]), c = per([38]), h = per([43, 44, 46]); s -= Math.max(0, 1.2 - k) * 2 + Math.max(0, k - 5) + Math.max(0, 1 - c) * 2 + Math.max(0, c - 5) * 0.7 + Math.max(0, 5 - h) * 0.6 + Math.max(0, h - 14) * 0.5; return s;
+}
+export function scoreMelody(E: Ev[], C: number[], key: number, bass: boolean): number {
+  const bars = C.length / 2, ref = refOf(key); if (E.length < bars) return -9; const per = E.length / bars, lo = bass ? 1.5 : 2.2, hi = bass ? 8 : 8.5; let s = -Math.max(0, lo - per) * 2 - Math.max(0, per - hi), leap = 0, same = 0, chord = 0, cw = 0; for (let i = 0; i < E.length; i++) { const e = E[i], P = chordPcs(C[Math.min(C.length - 1, Math.floor(e.s / 2))], ref, false), w = e.s % 1 < 0.05 ? e.d + 0.5 : e.d * 0.4; cw += w; if (P.includes(e.n % 12)) chord += w * (bass && e.n % 12 === P[0] ? 1.3 : 1); if (i) { const d = Math.abs(e.n - E[i - 1].n); if (d > 7) leap += d > 12 ? 2 : 1; if (!d) same++; } }
+  s += (chord / Math.max(0.1, cw)) * 3 - (leap / E.length) * 3 - Math.max(0, same / E.length - (bass ? 0.75 : 0.5)) * 4; if (new Set(E.map(e => e.n)).size < (bass ? 2 : 4)) s -= 1.5; const end = Math.max(...E.map(e => e.s + e.d)); if (end < (bars - 1) * 4 + 1) s -= 2;
+  // Un motif rythmique qui revient d'une mesure à l'autre rend la phrase mémorisable.
+  const R = Array.from({ length: bars }, (_, b) => new Set(E.filter(e => Math.floor(e.s / 4) === b).map(e => Math.round((e.s % 4) * 4)))); let m = 0; for (let b = 2; b < bars; b++) { const a = R[b - 2], c = R[b], u = new Set([...a, ...c]).size; if (u) m += [...a].filter(x => c.has(x)).length / u; } if (bars > 2) s += (m / (bars - 2)) * 1.5; return s;
+}
+export function scoreChords(C: number[]): number { const D = new Set(C).size, want = Math.min(4, Math.max(2, C.length / 2)); let run = 0, r = 0; for (let i = 1; i < C.length; i++) { r = C[i] === C[i - 1] ? r + 1 : 0; if (r > 3) run++; } return -Math.abs(D - want) - run * 0.8 + (C[C.length - 1] !== C[0] ? 0.7 : 0) - C.filter(c => c >= 24).length * 0.4 - C.filter(c => ![0, 14, 16, 5, 7, 21, 35, 4].includes(c)).length * 0.25; }
 // ── Écriture des accords ── renversements choisis pour que les voix bougent peu ; les couleurs sont ajoutées par règle, pas par le réseau.
 const TRI = [[0, 4, 7], [0, 3, 7], [0, 3, 6]];
 export const chordPcs = (c: number, ref: number, rich: boolean) => { const r = c % 12, q = (c / 12) | 0, iv = [...TRI[q]]; if (rich) { const S = [0, 2, 4, 5, 7, 9, 11], sev = [10, 11].find(i => S.includes((r + i) % 12)); if (sev !== undefined && q < 2) iv.push(sev); } return iv.map(i => (r + i + ref) % 12); };
