@@ -4,7 +4,7 @@ import coreSrc from './core.js?raw';
 import tailSrc from './worklet-tail.js?raw';
 import wasmB64 from './dsp.wasm?b64';
 import { projectEnd, usedSamples, type Pcm, type Project } from '@newlabs/project-format';
-import { Syncer, type FxDef, type InstCat } from './sync.ts'; import { bankReady, loadBank } from './banks.ts';
+import { Syncer, type FxDef, type InstCat } from './sync.ts'; import { bankReady, failed, loadBank } from './banks.ts';
 
 export const wasmBytes: Uint8Array = Uint8Array.from(atob(wasmB64), c => c.charCodeAt(0));
 export type RecChunk = { t: 'rec'; b: number; wrap: boolean; l: Float32Array; r: Float32Array | null };
@@ -47,6 +47,8 @@ export class AudioHost {
   private bank = (n: string) => { const k = this.bnum.get(n); if (k) return { num: k, zones: bankReady(n)!.zones }; void this.push(n); return null; };
   /** Envoie une banque par morceaux de 1 Mo, pour que la lecture en cours ne craque pas. */
   private async push(n: string) { if (this.pushing.has(n)) return; this.pushing.add(n); const b = await loadBank(n); if (b) { const k = ++this.bids, S = 1 << 19; this.send(['@bank', k, b.ch, b.sr, b.d.length]); for (let i = 0, c = 0; i < b.d.length; i += S) { this.send(['@bankd', k, i, b.d.slice(i, i + S)]); if (++c % 4 === 0) await new Promise(r => setTimeout(r, 0)); } this.bnum.set(n, k); this.sync?.arrived(n); } this.pushing.delete(n); }
+  /** Attend que les instruments d'un projet soient dans le moteur, au plus `ms`. Répond tout de suite s'ils y sont déjà ou si leur téléchargement a échoué. */
+  async ready(p: Project, ms = 10000) { const miss = () => [...banksOf(p)].some(n => !this.bnum.has(n) && !failed.has(n)), t0 = performance.now(); while (this.sync && miss() && performance.now() - t0 < ms) await new Promise(r => setTimeout(r, 20)); }
   /** Repart d'un moteur vide (changement de projet). */
   reset() { this.send(['stop']); this.send(['panic_all']); const o = this.sync?.prev; o?.tracks.forEach(t => this.send(['track_del', t.id])); if (o) for (let i = o.master.fx.filter(f => fxDef(f.id)).length - 1; i >= 0; i--) this.send(['fx_remove', 0, i]); if (this.sync) this.sync = new Syncer(this.send, FX, INST, this.num, false, this.bank); this.send(['seek', 0]); this.proj = null; }
 

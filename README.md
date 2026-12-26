@@ -7,13 +7,14 @@ Studio de musique gratuit, en site web et en application Windows. Tout fonctionn
 ## Ce qui marche
 
 - **Enregistrement** : micro en 32 bits flottants, décompte, punch in/out, boucle tracée au clic droit sur la règle, une prise par passage, montage composite, mesure de latence, récupération après plantage.
-- **Édition** : couper, étirer, transposer, inverser, fondus et fondus enchaînés, automation de chaque réglage, annuler/rétablir (200 étapes).
-- **Instruments** : 46 sons, 12 batteries, sons personnels sur les pads, sampler avec découpage automatique, éditeur de notes (longueur, force, pinceau, ciseaux), clavier MIDI USB, dossiers de sons dans l'application Windows.
+- **Édition** : plusieurs pistes ou plusieurs clips choisis à la fois (volume, muet, solo, couleur, déplacer, couper, copier, supprimer), couper, étirer, transposer, inverser, fondus et fondus enchaînés, automation de chaque réglage, annuler/rétablir (200 étapes).
+- **Instruments** : 62 sons et 12 batteries, tous joués par des échantillons de banques libres (CC0), liste à côté des réglages avec recherche, familles, favoris et écoute sur les notes de la piste, sons personnels sur les pads, sampler avec découpage automatique, éditeur de notes (longueur, force, pinceau, ciseaux), clavier MIDI USB, dossiers de sons dans l'application Windows.
 - **90 effets**, dont [12 inventions NewLabs](INVENTIONS.md), avec réglages prêts, 159 presets modifiables, micro mono rendu stéréo, correction de justesse avec formants, sidechain, bus et envois.
 - **Séparation IA** : voix et instrumental, 4 ou 6 pistes (voix, batterie, basse, guitare, piano, autres), sur l'appareil. Écoute synchronisée, muet, solo, boucle, export WAV, MP3 et ZIP, ouverture dans le studio.
 - **Détection d'accords** : 14 types d'accords, basse, tonalité, tempo, moments exacts. Lecture ralentie sans changer la hauteur, corrections à la main, export PDF, texte et MIDI. Fonctionne sur un morceau ou sur une piste séparée.
 - **Mastering** : 8 styles calés en LUFS, comparaison à volume égal.
 - **Import** : WAV, MP3, OGG, FLAC, M4A, MIDI, .newlabs. **Export** : WAV, MP3, FLAC, MIDI, pistes séparées, .newlabs, plus OGG et M4A si le navigateur sait les encoder.
+- **Application Windows** : fenêtre et barre de titre propres à NewLabs, fermeture qui enregistre d'abord le projet.
 - **Prise en main** : accueil qui reprend le dernier projet, visites guidées dans le vrai studio, recherche rapide `Ctrl+K`, infobulles avec les raccourcis, français et anglais, thème sombre et clair.
 
 ## Pas encore fait
@@ -101,10 +102,10 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 - `dsp/src/chords.rs` : spectre, accordage, temps et réseau BTC. `accords.worker.ts` l'appelle, `theorie.ts` écrit les noms, les notes et la tonalité, `exportAccords.ts` fabrique le PDF, le texte et le MIDI, `lecteur.ts` joue les pistes ensemble.
 - Refaire les modèles : `tools/build_stems.py`, `tools/build_chords.py`. `tools/build_jouet.py` fabrique le petit réseau des tests.
 
-## Instruments enregistrés
+## Instruments
 
-33 sons et les 12 batteries jouent de vrais enregistrements ; les autres (basse 808, basses synthé, pads, leads, cloches, chœur) sont calculés par le moteur. Un son n'est téléchargé que s'il est utilisé, puis il reste dans le navigateur (IndexedDB). S'il est introuvable, un son de synthèse le remplace et un message l'indique.
+Les 62 sons et les 12 batteries jouent des échantillons de banques libres ; le moteur ne fabrique aucun timbre lui-même (`LICENSES.md` donne la source de chacun). Un son n'est téléchargé que s'il est utilisé, puis il reste dans le navigateur (IndexedDB). La lecture attend que les sons du morceau soient chargés. S'il est introuvable, l'instrument reste muet et un message l'indique.
 
-Les kits de production et les instruments ajoutés en 1.5.0 sont fabriqués par `tools/build_kits.py`.
+Les kits de production et les instruments ajoutés en 1.5.0 sont fabriqués par `tools/build_kits.py`, ceux ajoutés en 1.10.0 (synthés, 808, chœurs, bois, cuivres) par `tools/build_synths.py`.
 
-Pour ajouter un instrument : déclare ses prises dans `tools/sounds_list.py`, lance `python3 tools/build_sounds.py <sources> <sortie>`, copie les MP3 dans `apps/web/public/sounds` et `banks.json` dans `packages/audio-engine/src`, lance `python3 tools/level_banks.py apps/web/public/sounds packages/audio-engine/src/banks.json`, puis ajoute le son À LA FIN de `PATCHES` (les projets enregistrent son numéro) et dans `bank_of` (`dsp/src/inst.rs`).
+Pour ajouter un instrument : déclare ses prises dans `tools/sounds_list.py`, lance `python3 tools/build_sounds.py <sources> <sortie>`, copie les MP3 dans `apps/web/public/sounds` et `banks.json` dans `packages/audio-engine/src`, lance `python3 tools/level_banks.py apps/web/public/sounds packages/audio-engine/src/banks.json`, puis ajoute le son À LA FIN de `PATCHES` (les projets enregistrent son numéro, `dsp/src/inst.rs`), avec son icône et sa description dans `SNI` (`apps/web/src/icons.tsx`). `LISTE=niveaux.txt npx vitest run niveaux` rend chaque instrument et écrit son volume et sa justesse.

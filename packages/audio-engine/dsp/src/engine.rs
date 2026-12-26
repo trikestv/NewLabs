@@ -29,7 +29,7 @@ impl Engine {
     pub fn stop(&mut self) { self.playing = false; self.countin = 0.0; for t in self.tracks.iter_mut() { t.inst.all_off(); t.act.clear(); } }
     pub fn set_bpm(&mut self, b: f64) { let bt = self.beat(); self.bpm = b.clamp(20.0, 400.0); self.pos = (bt * self.spb()).round(); }
     pub fn latency(&self) -> usize { let m = |bus: bool| self.tracks.iter().filter(|t| t.id != 0 && t.bus == bus).map(|t| t.chain_lat()).max().unwrap_or(0); m(false) + m(true) + self.tracks[0].chain_lat() }
-    pub fn snap(&mut self) { for t in self.tracks.iter_mut() { t.fresh = true; for s in t.slots.iter_mut() { s.snap(); } if let Inst::Drums(d) = &mut t.inst { while d.warm(self.sr) {} } } }
+    pub fn snap(&mut self) { for t in self.tracks.iter_mut() { t.fresh = true; for s in t.slots.iter_mut() { s.snap(); } } }
     fn clip(sm: &[Option<Rc<Sample>>], c: &Clip, sr: f64, start: f64, p0: f64, l: &mut [f32], r: &mut [f32]) {
         let s = match sm.get(c.smp).and_then(|s| s.as_ref()) { Some(s) => s, None => return }; let n = l.len() as f64; let len = (c.dur * sr).round(); if p0 + n <= start || p0 >= start + len { return; }
         let a = (start - p0).max(0.0) as usize; let b = ((start + len - p0).min(n)).max(0.0) as usize; let k = c.rate * s.sr as f64 / sr; let o = c.off * s.sr as f64; let o = if (k - 1.0).abs() < 1e-9 { o.round() } else { o }; let fi = (c.fin as f64 * sr).max(48.0); let fo = (c.fout as f64 * sr).max(48.0); let tot = len * k;
@@ -47,7 +47,7 @@ impl Engine {
             if !t.bus { t.l.fill(0.0); t.r.fill(0.0);
                 if let Some(f) = &t.frozen { for (o, m, p) in &segs[..ns] { Self::clip(&self.smp, f, sr as f64, (f.start * spb).round(), *p, &mut t.l[*o..o + m], &mut t.r[*o..o + m]); } }
                 else { for (o, m, p) in &segs[..ns] { for c in &t.clips { Self::clip(&self.smp, c, sr as f64, (c.start * spb).round(), *p, &mut t.l[*o..o + m], &mut t.r[*o..o + m]); } }
-                    if !matches!(t.inst, Inst::None) { if let Inst::Drums(d) = &mut t.inst { d.warm(sr); } let mut cur = 0usize;
+                    if !matches!(t.inst, Inst::None) { let mut cur = 0usize;
                         for (o, m, p) in &segs[..ns] { if *o == wrap { for a in t.act.drain(..) { t.inst.off(a.0); } t.inst.all_off(); } let pe = p + *m as f64; let mut k = t.notes.partition_point(|x| (x.s * spb).round() < *p);
                             loop { let on = t.notes.get(k).map(|x| (x.s * spb).round()).filter(|x| *x < pe); let off = t.act.iter().enumerate().map(|(i, a)| (i, (a.1 * spb).round())).filter(|a| a.1 < pe).min_by(|a, b| a.1.total_cmp(&b.1));
                                 let (at, is_on) = match (on, off) { (Some(a), Some(b)) => if b.1 <= a { (b.1, false) } else { (a, true) }, (Some(a), None) => (a, true), (None, Some(b)) => (b.1, false), _ => break };

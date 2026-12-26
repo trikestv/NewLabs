@@ -36,6 +36,8 @@ Inter pour tout, JetBrains Mono pour les valeurs. Titre de page 26 à 34 px, tit
 | Carte cliquable | `.pick` dans `.picks.c2`, `.c3` ou `.c4` ; `.pr2` pour une carte en ligne |
 | Choix exclusif court, filtre | `.seg`, `.chips` |
 | Menu, fenêtre | `Menu`, `Pop`, `Modal` (`packages/ui`) |
+| Choix d'un son | `SoundBox` (`Choix.tsx`) : liste dans le panneau, `SoundWin` pour la même en grand |
+| Plusieurs pistes ou clips | `selection.ts` ; ce qui est choisi s'affiche dans `ClipBar`, en bas |
 | Projet en miniature | `Mini` (`Accueil.tsx`) : les vrais clips, jamais un dessin inventé |
 | Travail long | `.iaprog` sur sa page, `Tasks` ailleurs, puis un message à la fin |
 
@@ -44,6 +46,10 @@ Inter pour tout, JetBrains Mono pour les valeurs. Titre de page 26 à 34 px, tit
 - Plus de 1100 px : colonne de navigation de 232 px.
 - De 761 à 1100 px : colonne étroite, icône et nom dessous.
 - 760 px et moins : barre du bas à cinq entrées, le reste dans « Plus ». Dans le studio, tempo, tonalité et export se déplient avec le bouton de réglages.
+
+## Fenêtre Windows
+
+L'application n'a pas la barre du système : `TitleBar` (`Fenetre.tsx`) fait 32 px, porte le logo, le nom et les trois boutons, et se glisse comme une barre normale. Sur `html.tb`, la page défile dans `#root`, sous elle. Rien d'autre ne va dans cette barre.
 
 ## Aide
 

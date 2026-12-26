@@ -2,11 +2,11 @@
 
 NewLabs (code, interface, logo) : MIT.
 
-Boucles, instruments de synthèse, presets et styles de mastering : créés pour NewLabs, sous licence CC0 1.0.
+Boucles (des notes, pas des enregistrements), presets et styles de mastering : créés pour NewLabs, sous licence CC0 1.0.
 
-## Sons enregistrés
+## Sons des instruments
 
-Tous viennent d'enregistrements publiés sous licence CC0 1.0 (domaine public). Ils ont été découpés, égalisés, accordés et convertis en MP3 par `tools/build_sounds.py`, `tools/build_kits.py` et `tools/level_banks.py`. Les kits de production superposent plusieurs de ces enregistrements.
+Tous les instruments et toutes les batteries jouent des échantillons de banques publiées sous licence CC0 1.0 (domaine public). Le moteur ne fabrique aucun timbre lui-même. Les fichiers ont été découpés, égalisés, accordés et convertis en MP3 par `tools/build_sounds.py`, `tools/build_kits.py`, `tools/build_synths.py` et `tools/level_banks.py`. Les kits de production superposent plusieurs de ces enregistrements.
 
 | Fichiers (`apps/web/public/sounds`) | Source | Auteur | Licence |
 | --- | --- | --- | --- |
@@ -27,9 +27,16 @@ Tous viennent d'enregistrements publiés sous licence CC0 1.0 (domaine public). 
 | `guitar_jazz` | Shinyguitar | Karoryfer Samples | CC0 1.0 |
 | `bass_pick` | Black And Blue Basses | Karoryfer Samples | CC0 1.0 |
 | `sax_alto` | Weresax | Karoryfer Samples | CC0 1.0 |
-| `epiano_fm`, `harpsichord`, `kalimba`, `glock`, `tubular`, `zither`, `recorder`, `harmonica` | VCSL | Versilian Studios | CC0 1.0 |
+| `epiano_fm`, `harpsichord`, `kalimba`, `glock`, `tubular`, `zither`, `recorder`, `harmonica`, `bell` (carillon à main), `ocarina`, `dantranh`, `strumstick` | VCSL | Versilian Studios | CC0 1.0 |
+| `clarinet`, `oboe`, `bassoon`, `horn`, `trombone`, `viola` | VSCO 2 Community Edition | Versilian Studios | CC0 1.0 |
+| `bass808` | `bd_boom` et `bd_808`, fournis avec Sonic Pi, choisis sur Freesound (liens dans leur `README.md`) | contributeurs Freesound | CC0 1.0 |
+| `bass_reese` (Thick Unison), `lead_saw` (Super Saw), `lead_dark` (Muuger), `pad_warm` (Warmth), `pad_air` (Unfolding), `pad_dark` (Dark Future), `choir_ooh` (Choir Ooh 2), `pluck` (J60 Saw Pluck), `pluck_glass` (Mallet Synth), `strings_synth` (String Machine), `brass_synth` (Silky Polybrass), `organ_rotary` (Rotary Organ 2) | cc0-obxf-multisamples | auteurs de chaque son dans son `SOURCES.md`, prises de User1362 | CC0 1.0 |
+| `bass_sub` (FM Bass), `bass_analog` (Bassment), `lead_theremin` (Theremin) | cc0-synth-multisamples | auteurs de chaque son dans son `SOURCES.md`, prises de User1362 | CC0 1.0 |
+| `lead_square` (Synth Square), `choir` (Synth Pad Choir), `bass_fm` (Synth Bass 2) | FreePats | Roberto, 快乐爱的小精灵, projet FreePats | CC0 1.0 |
 
-Dépôts : `github.com/sonic-pi-net/sonic-pi` (dossier `etc/samples`), `github.com/sgossner/VSCO-2-CE`, `github.com/sgossner/VCSL`, `github.com/sfzinstruments/virtuosity_drums`, `github.com/freepats/spanish-classical-guitar`, `github.com/sfzinstruments/karoryfer.*`.
+Dépôts : `github.com/sonic-pi-net/sonic-pi` (dossier `etc/samples`), `github.com/sgossner/VSCO-2-CE`, `github.com/sgossner/VCSL`, `github.com/sfzinstruments/virtuosity_drums`, `github.com/freepats/spanish-classical-guitar`, `github.com/sfzinstruments/karoryfer.*`, `github.com/User1362/cc0-obxf-multisamples`, `github.com/User1362/cc0-synth-multisamples`, `github.com/freepats/synth-square`, `github.com/freepats/synth-pad-choir`, `github.com/freepats/synth-bass-2`.
+
+Les sons de synthé sont des prises, note par note, de synthétiseurs logiciels libres (OB-Xf, Surge XT, ZynAddSubFX). C'est ainsi que se fait toute banque de synthé.
 
 ## Modèles d'IA
 
