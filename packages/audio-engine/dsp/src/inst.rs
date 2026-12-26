@@ -1,4 +1,4 @@
-//! Instruments : lecteur d'échantillons multicouche, batterie échantillonnée, sampler. Aucun timbre n'est synthétisé : tout vient de banques libres.
+//! Instruments : lecteur d'échantillons multicouche, batterie échantillonnée, sampler. Tout vient de banques libres ; seul le synthé réglable (lab.rs) calcule son timbre, à partir d'ondes libres.
 use crate::dsp::*;
 use std::f32::consts::PI;
 use std::rc::Rc;
@@ -37,8 +37,8 @@ pub const SP: [(&str, &str, &str, f32, f32, &str, u8); 13] = [("att", "Attaque",
 #[derive(Clone, Copy)]
 pub struct Patch { pub id: &'static str, pub fr: &'static str, pub en: &'static str, pub cat: &'static str, pub bank: &'static str, pub room: f32, pub p: [f32; 12] }
 const fn pt(id: &'static str, fr: &'static str, en: &'static str, cat: &'static str, bank: &'static str, room: f32, p: [f32; 12]) -> Patch { Patch { id, fr, en, cat, bank, room, p } }
-/// Chaque son joue une banque d'échantillons (tools/build_*.py, LICENSES.md). Le moteur ne fabrique aucun timbre lui-même. L'ordre est celui des projets enregistrés : on ajoute à la fin.
-pub const PATCHES: [Patch; 62] = [
+/// Chaque son joue une banque d'échantillons (tools/build_*.py, LICENSES.md). Le moteur ne fabrique aucun timbre lui-même, sauf celui du synthé réglable. L'ordre est celui des projets enregistrés : on ajoute à la fin.
+pub const PATCHES: [Patch; 63] = [
     pt("piano", "Piano à queue", "Grand piano", "keys", "piano", 14.0, [0.5, 8000.0, 100.0, 240.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -5.0]),
     pt("piano_soft", "Piano feutré", "Felt piano", "keys", "piano_soft", 16.0, [0.5, 8000.0, 100.0, 300.0, 3400.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -5.0]),
     pt("epiano", "Piano électrique", "Electric piano", "keys", "epiano", 10.0, [0.5, 8000.0, 100.0, 220.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
@@ -100,9 +100,12 @@ pub const PATCHES: [Patch; 62] = [
     pt("brass_synth", "Cuivres synthé", "Synth brass", "synth", "brass_synth", 14.0, [6.0, 8000.0, 100.0, 200.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]),
     pt("pad_dark", "Pad sombre", "Dark pad", "pad", "pad_dark", 24.0, [80.0, 8000.0, 100.0, 1600.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -7.5]),
     pt("choir_ooh", "Chœur « ou »", "“Ooh” choir", "pad", "choir_ooh", 28.0, [40.0, 8000.0, 100.0, 700.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -2.5]),
-    pt("lead_theremin", "Thérémine", "Theremin", "lead", "lead_theremin", 18.0, [10.0, 8000.0, 100.0, 180.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 60.0, 0.0, 0.0])];
+    pt("lead_theremin", "Thérémine", "Theremin", "lead", "lead_theremin", 18.0, [10.0, 8000.0, 100.0, 180.0, 18000.0, 0.0, 0.0, 0.0, 0.0, 60.0, 0.0, 0.0]),
+    pt("lab", "Synthé réglable", "Tweakable synth", "synth", "", 12.0, [3.0, 600.0, 70.0, 220.0, 5200.0, 18.0, 30.0, 14.0, 6.0, 0.0, 0.0, -9.0])];
+/// Le synthé réglable (lab.rs) : seul son sans banque d'échantillons, ses ondes viennent d'AKWF.
+pub const LAB: usize = 62;
 pub const KIT_BANK: [&str; 12] = ["kit_808", "kit_trap", "kit_club", "kit_boombap", "kit_lofi", "kit_acoustic", "kit_drill", "kit_rnb", "kit_electro", "kit_perc", "kit_rock", "kit_jazz"];
-fn defs(i: usize) -> [f32; 13] { let q = &PATCHES[i]; let mut p = [0.0; 13]; p[..12].copy_from_slice(&q.p); p[12] = q.room; p }
+fn defs(i: usize) -> [f32; 27] { let q = &PATCHES[i]; let mut p = [0.0; 27]; p[..12].copy_from_slice(&q.p); p[12] = q.room; if i == LAB { p[13..].copy_from_slice(&crate::lab::LD); } p }
 
 /// Durée du fondu qui raccorde la fin d'une boucle à son début, en échantillons.
 fn seam(z: &Zone, sr: f32) -> f64 { (0.25 * sr as f64).min((z.le - z.ls) * 0.45) }
@@ -113,14 +116,14 @@ fn likeness(b: &Bank, z: &Zone) -> f32 {
 }
 
 struct MV { z: usize, pos: f64, note: u8, tune: f32, gl: f32, vel: f32, g: f32, amp: f32, st: u8, t: f32, held: bool, sus: bool, rel: bool, fe: f32, svf: [Svf; 2], age: u32 }
-pub struct Synth { pub patch: usize, pub p: [f32; 13], pub bank: Option<Rc<Bank>>, pub zones: Vec<Zone>, mv: Vec<MV>, layered: bool, lastz: Option<usize>, lastn: u8, lastt: f32, now: f32, ped: bool, rng: Rng, room: Option<Box<dyn crate::fx::Fx>>, rb: [Vec<f32>; 2], lfo: Lfo, clock: u32, pub bend: f32 }
+pub struct Synth { lab: Option<Box<crate::lab::Lab>>, pub patch: usize, pub p: [f32; 27], pub bank: Option<Rc<Bank>>, pub zones: Vec<Zone>, mv: Vec<MV>, layered: bool, lastz: Option<usize>, lastn: u8, lastt: f32, now: f32, ped: bool, rng: Rng, room: Option<Box<dyn crate::fx::Fx>>, rb: [Vec<f32>; 2], lfo: Lfo, clock: u32, pub bend: f32 }
 impl Synth {
-    pub fn new() -> Self { Self { patch: 0, p: defs(0), bank: None, zones: vec![], mv: Vec::with_capacity(64), layered: false, lastz: None, lastn: 0, lastt: -9.0, now: 0.0, ped: false, rng: Rng(0x5EED), room: None, rb: [vec![0.0; BLOCK], vec![0.0; BLOCK]], lfo: Lfo::default(), clock: 0, bend: 0.0 } }
-    pub fn load(&mut self, i: usize) { self.patch = i.min(PATCHES.len() - 1); self.p = defs(self.patch); self.bank = None; self.zones.clear(); self.mv.clear(); }
+    pub fn new() -> Self { Self { lab: None, patch: 0, p: defs(0), bank: None, zones: vec![], mv: Vec::with_capacity(64), layered: false, lastz: None, lastn: 0, lastt: -9.0, now: 0.0, ped: false, rng: Rng(0x5EED), room: None, rb: [vec![0.0; BLOCK], vec![0.0; BLOCK]], lfo: Lfo::default(), clock: 0, bend: 0.0 } }
+    pub fn load(&mut self, i: usize) { self.patch = i.min(PATCHES.len() - 1); self.p = defs(self.patch); self.lab = if self.patch == LAB { Some(Box::new(crate::lab::Lab::new())) } else { None }; self.bank = None; self.zones.clear(); self.mv.clear(); }
     pub fn set_bank(&mut self, b: Rc<Bank>, z: Vec<Zone>) { self.layered = z.iter().any(|q| !q.rel && q.v1 < 0.99); self.zones = z; for q in self.zones.iter_mut() { q.lc = likeness(&b, q); } self.bank = Some(b); self.kill(); }
     /// Tant que la banque n'est pas là, la note reste muette : mieux vaut un court silence qu'un autre son.
     pub fn on(&mut self, n: u8, vel: f32, sr: f32) {
-        if self.zones.is_empty() { return; }
+        if let Some(x) = &mut self.lab { x.on(n, vel, &self.p); return; } if self.zones.is_empty() { return; }
         self.clock += 1; let same = n == self.lastn && self.now - self.lastt < 2.0; let mono = self.p[9] > 0.5;
         if mono { if let Some(v) = self.mv.iter_mut().filter(|v| v.held && !v.rel).max_by_key(|v| v.age) { v.gl += v.note as f32 - n as f32; v.note = n; v.vel = vel; self.lastn = n; return; } }
         let z = match pick(&self.zones, n, vel, self.clock, self.lastz, same) { Some(z) => z, None => return }; self.lastz = Some(z); self.lastn = n; self.lastt = self.now;
@@ -132,9 +135,9 @@ impl Synth {
     fn release(&mut self, i: usize) { let (n, vel, t, amp) = { let v = &mut self.mv[i]; v.st = 4; v.held = false; v.sus = false; (v.note, v.vel, v.t, v.amp) }; if amp < 0.02 || self.mv.len() >= 60 { return; }
         if let Some(z) = self.zones.iter().position(|q| q.rel && n >= q.lo && n <= q.hi) { let age = self.clock; self.mv.push(MV { z, pos: self.zones[z].a, note: n, tune: 0.0, gl: 0.0, vel, g: 0.55 * (0.25 + 0.75 * vel) * (-t * 0.35).exp(), amp: 1.0, st: 2, t: 0.0, held: false, sus: false, rel: true, fe: 1.0, svf: Default::default(), age }); } }
     /// Pédale de sustain : tant qu'elle est enfoncée, les notes relâchées continuent.
-    pub fn pedal(&mut self, on: bool) { self.ped = on; if !on { for i in 0..self.mv.len() { if self.mv[i].sus { self.release(i); } } } }
+    pub fn pedal(&mut self, on: bool) { if let Some(x) = &mut self.lab { x.pedal(on); return; } self.ped = on; if !on { for i in 0..self.mv.len() { if self.mv[i].sus { self.release(i); } } } }
     fn play(&mut self, l: &mut [f32], r: &mut [f32], sr: f32) {
-        let b = match &self.bank { Some(b) => b.clone(), None => return }; let p = self.p; let ca = 1.0 - coef(p[0] * 0.35, sr); let cd = coef(p[1] * 0.35, sr); let cr = coef(p[3] * 0.3, sr); let cfe = coef(p[1] * 0.3, sr); let gl = coef(p[9] * 0.3, sr); let sus = p[2] * 0.01; let g = db(p[11]) * 1.25; let dg = db(p[8] * 0.45); let dm = 1.0 / (1.0 + p[8] * 0.045); let k = (b.sr / sr) as f64; let ph0 = self.lfo.ph; let lay = self.layered;
+        if let Some(x) = &mut self.lab { x.play(l, r, sr, &self.p, self.bend); return; } let b = match &self.bank { Some(b) => b.clone(), None => return }; let p = self.p; let ca = 1.0 - coef(p[0] * 0.35, sr); let cd = coef(p[1] * 0.35, sr); let cr = coef(p[3] * 0.3, sr); let cfe = coef(p[1] * 0.3, sr); let gl = coef(p[9] * 0.3, sr); let sus = p[2] * 0.01; let g = db(p[11]) * 1.25; let dg = db(p[8] * 0.45); let dm = 1.0 / (1.0 + p[8] * 0.045); let k = (b.sr / sr) as f64; let ph0 = self.lfo.ph; let lay = self.layered;
         for v in self.mv.iter_mut() { let z = self.zones[v.z]; let mut lf = Lfo { ph: ph0 }; let loops = z.le > z.ls && z.le > 0.0; let ll = z.le - z.ls; let xf = seam(&z, b.sr); let mut st = 0.0f64; let mut flt = false;
             for i in 0..l.len() {
                 let vb = sin1(lf.step(5.4, sr)) * p[10] * 0.003 * (v.t * 2.0).min(1.0); v.gl *= gl; v.t += 1.0 / sr;
@@ -148,9 +151,9 @@ impl Synth {
             } }
         self.mv.retain(|v| v.st != 9); self.lfo.ph = (ph0 + 5.4 / sr * l.len() as f32).fract();
     }
-    pub fn off(&mut self, n: u8) { let ped = self.ped; for i in 0..self.mv.len() { if self.mv[i].held && self.mv[i].note == n { if ped { self.mv[i].sus = true; self.mv[i].held = false; } else { self.release(i); } } } }
-    pub fn all_off(&mut self) { for i in 0..self.mv.len() { if self.mv[i].held || self.mv[i].sus { self.release(i); } } }
-    pub fn kill(&mut self) { self.mv.clear(); self.room = None; }
+    pub fn off(&mut self, n: u8) { if let Some(x) = &mut self.lab { x.off(n); return; } let ped = self.ped; for i in 0..self.mv.len() { if self.mv[i].held && self.mv[i].note == n { if ped { self.mv[i].sus = true; self.mv[i].held = false; } else { self.release(i); } } } }
+    pub fn all_off(&mut self) { if let Some(x) = &mut self.lab { x.all_off(); return; } for i in 0..self.mv.len() { if self.mv[i].held || self.mv[i].sus { self.release(i); } } }
+    pub fn kill(&mut self) { if let Some(x) = &mut self.lab { x.kill(); } self.mv.clear(); self.room = None; }
     pub fn run(&mut self, l: &mut [f32], r: &mut [f32], sr: f32) {
         self.now += l.len() as f32 / sr; let n = l.len(); if self.p[12] < 0.5 { self.play(l, r, sr); return; }
         // Pièce : le son sec part aussi dans une petite réverbe commune à toutes les notes.
@@ -200,8 +203,9 @@ impl Inst {
     pub fn run(&mut self, l: &mut [f32], r: &mut [f32], sr: f32) { match self { Inst::Synth(s) => s.run(l, r, sr), Inst::Drums(s) => s.run(l, r, sr), Inst::Sampler(s) => s.run(l, r, sr), _ => {} } }
 }
 pub fn inst_json() -> String {
-    let mut o = String::from("{\"patches\":["); for (i, p) in PATCHES.iter().enumerate() { if i > 0 { o.push(','); } o += &format!("{{\"id\":\"{}\",\"fr\":\"{}\",\"en\":\"{}\",\"cat\":\"{}\",\"bank\":\"{}\",\"p\":{:?}}}", p.id, p.fr, p.en, p.cat, p.bank, defs(i)); }
+    let mut o = String::from("{\"patches\":["); for (i, p) in PATCHES.iter().enumerate() { if i > 0 { o.push(','); } o += &format!("{{\"id\":\"{}\",\"fr\":\"{}\",\"en\":\"{}\",\"cat\":\"{}\",\"bank\":\"{}\",\"p\":{:?}}}", p.id, p.fr, p.en, p.cat, p.bank, &defs(i)[..if i == LAB { 27 } else { 13 }]); }
     o += "],\"params\":["; for (i, q) in SP.iter().enumerate() { if i > 0 { o.push(','); } o += &format!("{{\"k\":\"{}\",\"fr\":\"{}\",\"en\":\"{}\",\"min\":{},\"max\":{},\"def\":0,\"unit\":\"{}\",\"t\":{}}}", q.0, q.1, q.2, q.3, q.4, q.5, q.6); }
+    o += "],\"lab\":["; for (i, q) in crate::lab::LP.iter().enumerate() { if i > 0 { o.push(','); } o += &format!("{{\"k\":\"{}\",\"fr\":\"{}\",\"en\":\"{}\",\"min\":{},\"max\":{},\"def\":{},\"unit\":\"{}\",\"t\":{}}}", q.0, q.1, q.2, q.3, q.4, crate::lab::LD[i], q.5, q.6); }
     o += "],\"kits\":["; for (i, q) in KITS.iter().enumerate() { if i > 0 { o.push(','); } o += &format!("{{\"id\":\"{}\",\"fr\":\"{}\",\"en\":\"{}\",\"bank\":\"{}\"}}", q.0, q.1, q.2, KIT_BANK[i]); }
     o += "],\"pads\":["; for (i, q) in PADS.iter().enumerate() { if i > 0 { o.push(','); } o += &format!("{{\"fr\":\"{}\",\"en\":\"{}\"}}", q.0, q.1); } o += "]}"; let _ = PI; o
 }

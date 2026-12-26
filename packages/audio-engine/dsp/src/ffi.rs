@@ -33,7 +33,7 @@ x!(auto_clear(id: i32) { if let Some(t) = e().track(id) { t.autos.clear() } });
 x!(auto_add(id: i32, slot: i32, p: usize, n: usize) { let b = buf(); if let Some(t) = e().track(id) { t.autos.push(Auto { slot, p, pts: b[..n * 2].chunks(2).map(|c| (c[0], c[1] as f32)).collect() }) } });
 // Instruments : 0 aucun, 1 synthé, 2 batterie, 3 sampler
 x!(inst_set(id: i32, k: u32, i: usize) { if let Some(t) = e().track(id) { t.inst = match k { 1 => { let mut s = Synth::new(); s.load(i); Inst::Synth(s) } 2 => { let mut d = Drums::new(); d.load(i); Inst::Drums(d) } 3 => Inst::Sampler(Sampler::new()), _ => Inst::None } } });
-x!(inst_param(id: i32, i: usize, v: f32) { if let Some(t) = e().track(id) { match &mut t.inst { Inst::Synth(s) if i < 13 => s.p[i] = v, Inst::Sampler(s) if i < 6 => s.p[i] = v, Inst::Drums(d) if i < 48 => d.pp[i / 4][i % 4] = v, _ => {} } } });
+x!(inst_param(id: i32, i: usize, v: f32) { if let Some(t) = e().track(id) { match &mut t.inst { Inst::Synth(s) if i < 27 => s.p[i] = v, Inst::Sampler(s) if i < 6 => s.p[i] = v, Inst::Drums(d) if i < 48 => d.pp[i / 4][i % 4] = v, _ => {} } } });
 x!(drum_pad(id: i32, pad: usize, smp: usize) { let s = e().smp.get(smp).cloned().flatten(); if let Some(t) = e().track(id) { if let Inst::Drums(q) = &mut t.inst { if pad < 12 { q.own[pad] = s; } } } });
 x!(sampler_set(id: i32, smp: usize, n: usize) { let s = e().smp.get(smp).cloned().flatten(); let b = buf(); if let Some(t) = e().track(id) { if let Inst::Sampler(q) = &mut t.inst { q.smp = s; q.sl = b[..n * 2].chunks(2).map(|c| (c[0], c[1])).collect(); } } });
 // Banques de sons réels : données 16 bits entrelacées, puis 12 valeurs par zone (début, fin, note, plage, vélocités, alternance, boucle, relâchement, gain)

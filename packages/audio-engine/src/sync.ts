@@ -1,8 +1,8 @@
 // Traduit un projet (immuable) en commandes pour le moteur, en n'envoyant que les différences.
-import { clipLen, fadeExp, flatNotes, type Clip, type FxInst, type Project, type Track } from '@newlabs/project-format';
+import { clipLen, fadeExp, trackNotes, type Clip, type FxInst, type Project, type Track } from '@newlabs/project-format';
 export type Param = { k: string; fr: string; en: string; min: number; max: number; def: number; unit: string; t: number };
 export type FxDef = { id: string; cat: string; fr: string; en: string; mix: number; ps: Param[] };
-export type InstCat = { patches: { id: string; fr: string; en: string; cat: string; bank: string; p: number[] }[]; params: Param[]; kits: { id: string; fr: string; en: string; bank: string }[]; pads: { fr: string; en: string }[] };
+export type InstCat = { patches: { id: string; fr: string; en: string; cat: string; bank: string; p: number[] }[]; params: Param[]; lab: Param[]; kits: { id: string; fr: string; en: string; bank: string }[]; pads: { fr: string; en: string }[] };
 export type BankZone = { a: number; b: number; r?: number; k?: [number, number]; p?: number; v: [number, number]; rr?: number; g?: number; l?: [number, number]; rel?: number };
 /** Banque prête dans un moteur : son numéro et ses zones, à plat. */
 export type BankRef = { num: number; zones: number[] };
@@ -43,7 +43,7 @@ export class Syncer {
       if (t.sampler && q?.sampler !== t.sampler) { if (!q) S(['inst_set', t.id, 3, 0]); t.sampler.p.forEach((v, i) => S(['inst_param', t.id, i, v])); if (!q || q.sampler?.sample !== t.sampler.sample || q.sampler?.slices !== t.sampler.slices) S(['@buf', t.sampler.slices.flat(), 'sampler_set', t.id, t.sampler.sample ? this.num(t.sampler.sample) : 0, t.sampler.slices.length]); }
       if (!q || q.fx !== t.fx) this.chain(t.id, q?.fx ?? [], t.fx);
       if (!q || q.sends !== t.sends) { S(['sends_clear', t.id]); t.sends.forEach(s => S(['send_add', t.id, s.bus, dbg(s.db)])); }
-      if (!q || q.clips !== t.clips || (bpmCh && t.clips.length)) { S(['clips_clear', t.id]); const notes: number[][] = []; for (const c of t.clips) if (c.mute) continue; else if (c.kind === 'midi') for (const n of flatNotes(c)) notes.push([n.s, n.e, n.n, n.v + (t.drums && n.h ? 2 : 0)]); else for (const a of audioParts(c, p.bpm)) S(['clip_add', t.id, this.num(a.sample), a.start, a.off, a.dur, dbg(c.gain), a.fin, a.fout, c.rate, c.rev ? 1 : 0, a.ein, a.eout]);
+      if (!q || q.clips !== t.clips || q.arp !== t.arp || (bpmCh && t.clips.length)) { S(['clips_clear', t.id]); const notes: number[][] = []; for (const n of trackNotes(t)) notes.push([n.s, n.e, n.n, n.v + (t.drums && n.h ? 2 : 0)]); for (const c of t.clips) if (c.mute || c.kind === 'midi') continue; else for (const a of audioParts(c, p.bpm)) S(['clip_add', t.id, this.num(a.sample), a.start, a.off, a.dur, dbg(c.gain), a.fin, a.fout, c.rate, c.rev ? 1 : 0, a.ein, a.eout]);
         notes.sort((x, y) => x[0] - y[0]); S(['@buf', notes.flat(), 'notes_set', t.id, notes.length]); }
       if (!q || q.autos !== t.autos || q.fx !== t.fx) { S(['auto_clear', t.id]); for (const a of t.autos) { if (!a.on || !a.pts.length) continue; let slot = -1, k = a.p === 'pan' ? 1 : 0; if (a.fx) { slot = t.fx.filter(f => this.fxIndex(f.id) >= 0).findIndex(f => f.uid === a.fx); if (slot < 0) continue; const d = this.defs[this.fxIndex(t.fx.find(f => f.uid === a.fx)!.id)]; k = a.p === 'mix' ? 99 : d.ps.findIndex(x => x.k === a.p); if (k < 0) continue; } S(['@buf', a.pts.flatMap(q => [q.b, q.v]), 'auto_add', t.id, slot, k, a.pts.length]); } }
       if ((q?.frozen ?? null) !== (t.frozen ?? null)) S(['freeze', t.id, t.frozen ? this.num(t.frozen.sample) : -1, t.frozen?.start ?? 0, t.frozen?.dur ?? 0]);

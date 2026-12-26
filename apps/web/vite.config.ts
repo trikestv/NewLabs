@@ -3,8 +3,8 @@ const eng = path.resolve(import.meta.dirname, '../../packages/audio-engine/src')
 const worklet = () => fs.readFileSync(eng + '/core.js', 'utf8').replace('export class', 'class') + '\n' + fs.readFileSync(eng + '/worklet-tail.js', 'utf8');
 /** Le WebAssembly voyage en base64 dans le JS (un seul fichier à servir) ; le worklet sort aussi en fichier séparé. */
 export const newlabs = (): Plugin => ({ name: 'newlabs', enforce: 'pre',
-  resolveId(id) { if (id.endsWith('.wasm?b64')) return path.join(eng, path.basename(id)); },
-  load(id) { if (id.endsWith('.wasm?b64')) return `export default ${JSON.stringify(fs.readFileSync(id.slice(0, -4)).toString('base64'))}`; },
+  resolveId(id) { if (id.endsWith('.wasm?b64')) return path.join(eng, path.basename(id)); if (id.endsWith('ondes.bin?b64')) return path.join(eng, '../dsp/src/ondes.bin?b64'); },
+  load(id) { if (id.endsWith('?b64')) return `export default ${JSON.stringify(fs.readFileSync(id.slice(0, -4)).toString('base64'))}`; },
   configureServer(s) { s.middlewares.use((q, r, n) => { if (q.url?.split('?')[0].endsWith('/nl-worklet.js')) { r.setHeader('Content-Type', 'text/javascript'); r.end(worklet()); } else n(); }); },
   generateBundle() { this.emitFile({ type: 'asset', fileName: 'nl-worklet.js', source: worklet() }); } });
 /** Isolation du site : permet au calcul IA sur processeur d'utiliser plusieurs cœurs. À reproduire chez l'hébergeur (voir README). */

@@ -1,0 +1,12 @@
+# docker compose -f apps/server/compose.yml up -d --build
+services:
+  newlabs:
+    build: { context: ../.., dockerfile: apps/server/Dockerfile }
+    restart: unless-stopped
+    ports: ["8787:8787"]
+    environment:
+      NEWLABS_ADMIN: ""        # pseudo qui devient administrateur en s'inscrivant
+      NEWLABS_PROXY: "1"       # 1 derrière Caddy, Nginx ou Cloudflare ; 0 si le port est ouvert directement
+      NEWLABS_QUOTA_MO: "2000" # espace par compte
+    volumes: ["donnees:/donnees"]
+volumes: { donnees: {} }

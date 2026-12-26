@@ -1,0 +1,5 @@
+// Dessin et noms des ondes du synthé réglable (banque libre AKWF, CC0), dans l'ordre du moteur.
+import b64 from './ondes.bin?b64';
+const raw = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), d = new DataView(raw.buffer);
+export const ONDES: Float32Array[] = Array.from({ length: raw.length / 1200 }, (_, w) => Float32Array.from({ length: 600 }, (_, i) => d.getInt16((w * 600 + i) * 2, true) / 32768));
+export const ONDN: [string, string][] = [['Dent de scie', 'Saw'], ['Carré', 'Square'], ['Triangle', 'Triangle'], ['Sinus', 'Sine'], ['Scie brillante', 'Bright saw'], ['Scie ronde', 'Round saw'], ['Scie trouée', 'Gapped saw'], ['Carré arrondi', 'Round square'], ['Harmoniques', 'Overtones'], ['FM', 'FM'], ['Piano électrique', 'Electric piano'], ['Orgue', 'Organ'], ['Piano', 'Piano'], ['Clavier funk', 'Funk keys'], ['Voix', 'Voice'], ['Violoncelle', 'Cello'], ['Violon', 'Violin'], ['Flûte', 'Flute'], ['Hautbois', 'Oboe'], ['Saxophone', 'Saxophone'], ['Thérémine', 'Theremin'], ['Contrebasse', 'Double bass'], ['Saturée', 'Distorted'], ['Console rétro', 'Retro console']];
