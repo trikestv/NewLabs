@@ -6,7 +6,7 @@ Boucles (des notes, pas des enregistrements), presets et styles de mastering : c
 
 ## Sons des instruments
 
-Tous les instruments et toutes les batteries jouent des échantillons de banques publiées sous licence CC0 1.0 (domaine public). Le moteur ne fabrique aucun timbre lui-même. Les fichiers ont été découpés, égalisés, accordés et convertis en MP3 par `tools/build_sounds.py`, `tools/build_kits.py`, `tools/build_synths.py` et `tools/level_banks.py`. Les kits de production superposent plusieurs de ces enregistrements.
+Tous les instruments et toutes les batteries jouent des échantillons de banques publiées sous licence CC0 1.0 (domaine public). Une exception voulue : le synthé réglable (`lab`), dont l'utilisateur façonne le timbre à partir de 24 ondes enregistrées du projet AKWF (Adventure Kid Waveforms, Kristoffer Ekstrand, CC0 1.0), préparées par `tools/build_waves.py`. Les fichiers ont été découpés, égalisés, accordés et convertis en MP3 par `tools/build_sounds.py`, `tools/build_kits.py`, `tools/build_synths.py` et `tools/level_banks.py`. Les kits de production superposent plusieurs de ces enregistrements.
 
 | Fichiers (`apps/web/public/sounds`) | Source | Auteur | Licence |
 | --- | --- | --- | --- |
@@ -38,15 +38,32 @@ Dépôts : `github.com/sonic-pi-net/sonic-pi` (dossier `etc/samples`), `github.c
 
 Les sons de synthé sont des prises, note par note, de synthétiseurs logiciels libres (OB-Xf, Surge XT, ZynAddSubFX). C'est ainsi que se fait toute banque de synthé.
 
+## Banque de sons
+
+`apps/web/public/biblio` : 3 249 sons, tous sous licence CC0 1.0.
+
+- 3 122 viennent de Freesound, par le jeu `benjamin-paine/freesound-laion-640k` (Hugging Face). La licence a été lue son par son et seuls les CC0 ont été gardés.
+- 127 percussions viennent de VCSL (Versilian Studios, CC0 1.0).
+
+`apps/web/public/biblio/sources.txt` donne pour chaque son son nom, son auteur et son numéro Freesound (`https://freesound.org/s/<numéro>/`). Les sons ont été coupés, normalisés et convertis en MP3 par `tools/banque`. La licence CC0 ne demande aucune mention ; les auteurs sont nommés par respect.
+
+## Dictionnaires de rimes
+
+`apps/web/public/rimes/fr.txt` et `en.txt`, fabriqués par `tools/build_rhymes.py` : fréquence des mots tirée de `wordfreq` (Robyn Speer), données sous licence **CC BY-SA 4.0**, et prononciation calculée avec eSpeak NG (GPL-3.0, utilisé comme outil, non redistribué). Ces deux fichiers sont donc eux aussi sous licence CC BY-SA 4.0.
+
 ## Modèles d'IA
 
 | Modèle | Usage | Origine | Licence |
 | --- | --- | --- | --- |
 | HTDemucs 6 pistes (`htdemucs_6s`) | séparation d'un morceau | Meta, `github.com/facebookresearch/demucs`. Export ONNX : StemSplit, `huggingface.co/StemSplitio/htdemucs-6s-onnx` | MIT |
+| Compositeur NewLabs (`compo.bin`) | accords, mélodie, basse, batterie | entraîné pour NewLabs, recette dans `tools/compo` | CC0 1.0 |
 | BTC, vocabulaire large | détection d'accords | Jonggwon Park et al., ISMIR 2019, `github.com/jayg996/BTC-ISMIR19` | MIT |
 
 - `apps/web/public/modeles/pistes.onnx` est le graphe HTDemucs allégé par `tools/build_stems.py`. Les poids ne sont pas dans ce dépôt : l'application les télécharge depuis Hugging Face à la première séparation, puis vérifie leur empreinte SHA-256 (`pistes.json`).
 - `apps/web/public/modeles/accords.bin` contient les poids de BTC convertis par `tools/build_chords.py`. Le calcul est réécrit en Rust dans `dsp/src/chords.rs`.
+- Le compositeur a appris sur deux jeux publics. **PDMX** (Phillip Long, Zachary Novack, Taylor Berg-Kirkpatrick, Julian McAuley) : seules les partitions marquées domaine public ou CC0 ont servi. **E-GMD** (Expanded Groove MIDI Dataset, Lee Callender, Curtis Hawthorne, Jesse Engel, Google Magenta), licence CC BY 4.0. Ni les partitions ni les prises ne sont redistribuées.
+- Le tri automatique de la banque de sons a utilisé CLAP (LAION, export ONNX `Xenova/clap-htsat-unfused`), un outil de fabrication qui n'est pas distribué.
+- Un modèle de langage branché à l'assistant n'est pas fourni : sa licence et ses conditions sont celles que choisit l'utilisateur.
 - Meta publie le code et les poids de Demucs dans un dépôt sous licence MIT, sans licence séparée pour les poids. Les morceaux d'entraînement ne sont pas redistribués.
 
 Texte de la licence MIT, valable pour ces deux modèles, avec leurs mentions : « Copyright (c) Meta Platforms, Inc. and affiliates. » (Demucs) et « Copyright (c) 2019 Jonggwon Park » (BTC).
@@ -67,6 +84,7 @@ Texte de la licence MIT, valable pour ces deux modèles, avec leurs mentions : �
 | fflate | archives .newlabs et .zip | MIT |
 | @breezystack/lamejs | export MP3 | LGPL-3.0 (module séparé, chargé à la demande) |
 | Mediabunny | export OGG et M4A | MPL-2.0 (module séparé, chargé à la demande) |
+| ws | liaisons directes du serveur | MIT |
 | ONNX Runtime Web (Microsoft) | exécute le modèle de séparation | MIT |
 | Inter, JetBrains Mono | polices | SIL OFL 1.1 |
 | Tauri 2, tauri-plugin-dialog | application Windows | MIT ou Apache-2.0 |

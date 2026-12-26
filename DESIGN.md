@@ -39,6 +39,9 @@ Inter pour tout, JetBrains Mono pour les valeurs. Titre de page 26 à 34 px, tit
 | Choix d'un son | `SoundBox` (`Choix.tsx`) : liste dans le panneau, `SoundWin` pour la même en grand |
 | Plusieurs pistes ou clips | `selection.ts` ; ce qui est choisi s'affiche dans `ClipBar`, en bas |
 | Projet en miniature | `Mini` (`Accueil.tsx`) : les vrais clips, jamais un dessin inventé |
+| Assistant du studio | `.side.as` (`Assist.tsx`) : ce qui est fait porte une coche verte, ce qui est proposé attend un bouton |
+| Platine, table de mixage | `.deck`, `.djm` (`Dj.tsx`) |
+| Fiche de morceau, de personne | `.post`, `Avatar` (`Communaute.tsx`) |
 | Travail long | `.iaprog` sur sa page, `Tasks` ailleurs, puis un message à la fin |
 
 ## Tailles d'écran
@@ -50,6 +53,10 @@ Inter pour tout, JetBrains Mono pour les valeurs. Titre de page 26 à 34 px, tit
 ## Fenêtre Windows
 
 L'application n'a pas la barre du système : `TitleBar` (`Fenetre.tsx`) fait 32 px, porte le logo, le nom et les trois boutons, et se glisse comme une barre normale. Sur `html.tb`, la page défile dans `#root`, sous elle. Rien d'autre ne va dans cette barre.
+
+## Choix de l'utilisateur
+
+Cinq couleurs d'accent (`ACCENTS`, `store.ts`), taille des pages (`--zp`), `html.calm` coupe les animations, `html.sharp` renforce les contrastes. Une nouvelle règle de style ne doit jamais écrire une couleur violette en dur : elle passe par `--ac`, `--ac2` ou `--acs`.
 
 ## Aide
 

@@ -1,29 +1,36 @@
 # NewLabs
 
-Studio de musique gratuit, en site web et en application Windows. Tout fonctionne sur l'appareil : pas de compte, pas de serveur, pas de publicité.
+Studio de musique gratuit, en site web et en application Windows : enregistrer, composer, mixer, masteriser, écouter, publier. Le studio et tous ses outils IA tournent sur l'appareil. Pas de publicité, pas de mesure d'audience.
 
 **[Télécharger la dernière version pour Windows](https://github.com/trikestv/NewLabs/releases/latest)**
 
 ## Ce qui marche
 
 - **Enregistrement** : micro en 32 bits flottants, décompte, punch in/out, boucle tracée au clic droit sur la règle, une prise par passage, montage composite, mesure de latence, récupération après plantage.
-- **Édition** : plusieurs pistes ou plusieurs clips choisis à la fois (volume, muet, solo, couleur, déplacer, couper, copier, supprimer), couper, étirer, transposer, inverser, fondus et fondus enchaînés, automation de chaque réglage, annuler/rétablir (200 étapes).
-- **Instruments** : 62 sons et 12 batteries, tous joués par des échantillons de banques libres (CC0), liste à côté des réglages avec recherche, familles, favoris et écoute sur les notes de la piste, sons personnels sur les pads, sampler avec découpage automatique, éditeur de notes (longueur, force, pinceau, ciseaux), clavier MIDI USB, dossiers de sons dans l'application Windows.
-- **90 effets**, dont [12 inventions NewLabs](INVENTIONS.md), avec réglages prêts, 159 presets modifiables, micro mono rendu stéréo, correction de justesse avec formants, sidechain, bus et envois.
-- **Séparation IA** : voix et instrumental, 4 ou 6 pistes (voix, batterie, basse, guitare, piano, autres), sur l'appareil. Écoute synchronisée, muet, solo, boucle, export WAV, MP3 et ZIP, ouverture dans le studio.
-- **Détection d'accords** : 14 types d'accords, basse, tonalité, tempo, moments exacts. Lecture ralentie sans changer la hauteur, corrections à la main, export PDF, texte et MIDI. Fonctionne sur un morceau ou sur une piste séparée.
-- **Mastering** : 8 styles calés en LUFS, comparaison à volume égal.
-- **Import** : WAV, MP3, OGG, FLAC, M4A, MIDI, .newlabs. **Export** : WAV, MP3, FLAC, MIDI, pistes séparées, .newlabs, plus OGG et M4A si le navigateur sait les encoder.
-- **Application Windows** : fenêtre et barre de titre propres à NewLabs, fermeture qui enregistre d'abord le projet.
-- **Prise en main** : accueil qui reprend le dernier projet, visites guidées dans le vrai studio, recherche rapide `Ctrl+K`, infobulles avec les raccourcis, français et anglais, thème sombre et clair.
+- **Édition** : plusieurs pistes ou clips choisis à la fois, couper, étirer, transposer, inverser, fondus, automation de chaque réglage, annuler/rétablir (200 étapes), **historique des versions** du projet.
+- **Banque de sons** : 3 249 vrais sons CC0 (2 549 coups, 700 boucles calées sur des mesures entières), 18 packs par style, recherche, filtres, favoris, imports et packs personnels `.nlpack`.
+- **Instruments** : 62 sons et 12 batteries échantillonnés (CC0), un **synthé réglable** (2 oscillateurs sur ondes enregistrées, sub, bruit, filtre, LFO), un **arpégiateur**, sampler, éditeur de notes, clavier MIDI USB.
+- **90 effets**, dont [12 inventions NewLabs](INVENTIONS.md), 159 presets modifiables, correction de justesse, réduction de bruit, sidechain, bus et envois.
+- **Assistant** (touche `I`) : demandes en langage courant (« baisse la voix de 3 dB, ajoute de la réverbe »), analyse mesurée du mix et de la voix avec corrections en un clic. Un modèle de langage de ton choix (Ollama, LM Studio ou un service compatible, essayé avec Qwen3 4B) peut l'aider sur les phrases libres.
+- **Compositeur** : accords, mélodie, basse et batterie écrits par trois réseaux entraînés pour NewLabs, 21 styles, suite d'un clip existant, notes modifiables.
+- **Paroles** : syllabes, schéma de rimes, dictionnaire de rimes français et anglais, prompteur.
+- **Séparation IA** (4 ou 6 pistes) et **détection d'accords**, sur l'appareil, avec exports.
+- **Mastering** : 8 styles calés en LUFS.
+- **Lecteur** : bibliothèque, file d'attente, playlists, favoris, pochettes, commandes du clavier et du téléphone. **Platines** : deux morceaux calés sur les temps, égaliseur, filtre, écho, boucles, repères, enregistrement du mix.
+- **Communauté** (avec un serveur NewLabs, à héberger soi-même) : comptes, profils, publications, commentaires, abonnements, messages, groupes, défis et concours, offres de sons et de services, et **projets à plusieurs en direct**.
+- **Import** : WAV, MP3, OGG, FLAC, M4A, AIFF, MIDI, .newlabs. **Export** : WAV, MP3, FLAC, MIDI, pistes séparées, .newlabs, plus OGG et M4A si le navigateur sait les encoder.
+- **Téléphone et tablette** : interface adaptée, site installable, studio utilisable hors connexion.
+- **Accessibilité** : taille des pages, contraste renforcé, moins de mouvement, navigation au clavier, couleurs au choix. Français et anglais.
+
+Le détail des 50 domaines travaillés, avec ce qui manque, est dans [AMELIORATIONS.md](AMELIORATIONS.md).
 
 ## Pas encore fait
 
-- **Comptes, cloud, collaboration, communauté** (phases 9 et 10) : il faut un projet Supabase.
-- **Moteur audio natif dans l'exe** (cpal, WASAPI exclusif, ASIO) : l'application utilise WebView2, donc la latence de Chrome. L'objectif de 15 ms aller-retour n'est pas atteint. Le crate `newlabs-dsp` compile déjà en natif, c'est la base pour le faire.
+- **Paiements et abonnements** : aucune vente ni offre payante. Il faut un statut légal et un compte chez un prestataire de paiement.
+- **Plugins VST et moteur natif dans l'exe** (WASAPI exclusif, ASIO) : l'application utilise WebView2, donc la latence de Chrome.
+- **Applis iOS et Android des magasins** : le site s'installe sur l'écran d'accueil à la place.
 - **Signature de l'exe** : Windows SmartScreen affiche un avertissement.
-- **Séparer les cordes ou les cuivres** : aucun modèle libre fiable ne le fait, ils restent dans « Autres ». La piste de piano est la plus fragile du modèle.
-- Les effets sont testés par mesure, pas à l'oreille : les réglages d'usine méritent une écoute.
+- Les sons de la banque et les effets sont contrôlés par mesure et par un modèle d'écoute, pas un par un à l'oreille.
 
 ## Installer et lancer
 
@@ -35,11 +42,23 @@ npm run wasm      # compile le moteur (déjà fourni dans packages/audio-engine/
 npm run dev       # http://localhost:5173
 ```
 
+## Héberger la communauté
+
+Le serveur (`apps/server`) sert aussi le site. Il lui faut Node 22.13 ou Docker, rien d'autre : base SQLite, fichiers sur le disque, aucun service extérieur.
+
+```sh
+npm run build && NEWLABS_ADMIN=mon_pseudo npm run server      # http://localhost:8787
+docker compose -f apps/server/compose.yml up -d --build       # ou avec Docker
+```
+
+En ligne, mets un serveur HTTPS devant (exemple Caddy dans [apps/server/README.md](apps/server/README.md)) : le micro et l'installation sur téléphone l'exigent. L'application Windows et tout autre NewLabs s'y relient avec son adresse, dans « Communauté ».
+
 ## Tester
 
 ```sh
 npm run test:dsp                    # Rust : chaque effet et chaque réglage
-npm run test:unit                   # formats, presets, rendu
+npm run test:unit                   # formats, presets, rendu, compositeur, assistant
+npm run test:server                 # comptes, droits, projets à plusieurs
 npx playwright install chromium
 npm run build && npm run test:e2e   # scénarios complets dans Chrome
 ```
@@ -63,7 +82,9 @@ Depuis Linux : installe `mingw-w64` et `nsis`, puis `sh apps/desktop/build-linux
 | `packages/audio-engine/dsp` | moteur en Rust : effets, instruments, mixeur, analyse |
 | `apps/web/public/sounds` | instruments enregistrés (MP3), chargés à la demande et gardés hors ligne |
 | `packages/audio-engine/src/banks.json` | découpage de ces fichiers : note, vélocité, variante, boucle, relâchement |
-| `apps/web/public/modeles` | modèles d'IA : graphe de séparation, poids des accords |
+| `apps/web/public/biblio` | banque de sons : paquets MP3, catalogue, sources |
+| `apps/web/public/modeles`, `compo.bin` | modèles d'IA : graphe de séparation, poids des accords, compositeur |
+| `apps/server` | serveur de la communauté et des projets à plusieurs |
 | `tools/` | fabrication des banques et des modèles à partir des fichiers d'origine |
 | `packages/audio-engine/src` | AudioWorklet, synchronisation du projet, rendu hors ligne, encodeurs |
 | `packages/project-format` | modèle de projet, .newlabs, WAV, MIDI |
@@ -94,6 +115,16 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 - `icons.tsx` : vignette et description de chaque effet et de chaque son. Un test échoue si l'un d'eux n'a pas de fiche.
 - Fondus : `fadeShape` (`packages/project-format`) et `fade` (`dsp/src/engine.rs`) doivent rester identiques.
 
+## Assistant, composition et platines
+
+- `ordres.ts` : une phrase devient une ou plusieurs actions exactes, par règles, en français et en anglais. `tests/unit/assistant.test.ts` contient les phrases comprises : ajoutes-y celle qui te manque avant de changer une règle.
+- `llm.ts` : modèle de langage facultatif. Il répond par des phrases relues par `ordres.ts` ; il ne touche jamais au projet et ne peut rien supprimer.
+- `mesure.ts` et `analyse.ts` : chaque piste est rendue à part par le vrai moteur, puis mesurée ; les conseils sont des seuils sur ces mesures.
+- `compo.ts` exécute les trois réseaux, `composer.ts` les relie au projet. Fabrication : [tools/compo](tools/compo/README.md).
+- `dj.ts` : platines, en Web Audio. `joue.ts` : lecteur et bibliothèque.
+- `net.ts`, `duo.ts`, `publier.ts` : liaison avec le serveur, projets à plusieurs, publication.
+- `pwa.ts` et `sw.js` : installation et hors connexion.
+
 ## Outils IA
 
 - `Ia.tsx` : les deux pages. `ia.ts` : état et actions, qui continuent quand on change de page. La dernière séparation et la dernière liste d'accords sont gardées dans IndexedDB.
@@ -104,7 +135,7 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 
 ## Instruments
 
-Les 62 sons et les 12 batteries jouent des échantillons de banques libres ; le moteur ne fabrique aucun timbre lui-même (`LICENSES.md` donne la source de chacun). Un son n'est téléchargé que s'il est utilisé, puis il reste dans le navigateur (IndexedDB). La lecture attend que les sons du morceau soient chargés. S'il est introuvable, l'instrument reste muet et un message l'indique.
+Les 62 sons et les 12 batteries jouent des échantillons de banques libres. Seul le synthé réglable fabrique son timbre, à partir d'ondes enregistrées (`LICENSES.md` donne la source de chacun). Un son n'est téléchargé que s'il est utilisé, puis il reste dans le navigateur (IndexedDB). La lecture attend que les sons du morceau soient chargés. S'il est introuvable, l'instrument reste muet et un message l'indique.
 
 Les kits de production et les instruments ajoutés en 1.5.0 sont fabriqués par `tools/build_kits.py`, ceux ajoutés en 1.10.0 (synthés, 808, chœurs, bois, cuivres) par `tools/build_synths.py`.
 
