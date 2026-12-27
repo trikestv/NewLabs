@@ -721,6 +721,8 @@ pub struct Slot { sr: f32, pub ty: usize, fx: Bx, tgt: [f32; MAXP], cur: [f32; M
 impl Slot {
     pub fn new(ty: usize, sr: f32) -> Self { let d = &catalog()[ty]; let mut fx = (d.mk)(sr); let (mut t, n) = ([0.0; MAXP], d.ps.len()); for (i, q) in d.ps.iter().enumerate() { t[i] = q.def; fx.set(i, q.def); }
         Self { sr, ty, fx, tgt: t, cur: t, n, mix: d.mix * 0.01, mc: d.mix * 0.01, on: true, oc: 1.0, dry: [Delay::new(4096), Delay::new(4096)], sc: -1, dl: vec![0.0; BLOCK], dr: vec![0.0; BLOCK], k: 1.0 - coef(12.0, sr / 32.0), settled: false } }
+    /// Effet fourni de l'extérieur (plugin). Il porte ses propres réglages ; la case garde le dosage, l'arrêt et la compensation du retard.
+    pub fn ext(fx: Bx, sr: f32) -> Self { let mut s = Self::new(0, sr); s.fx = fx; s.ty = usize::MAX; s.n = 0; s.mix = 1.0; s.mc = 1.0; s.settled = true; s }
     pub fn set(&mut self, i: usize, v: f32) { if i < self.n { let q = &catalog()[self.ty].ps[i]; if v.is_finite() { self.tgt[i] = v.clamp(q.min, q.max); self.settled = false; } } }
     /// Applique tout de suite les réglages (chargement de projet, export).
     pub fn snap(&mut self) { for i in 0..self.n { self.cur[i] = self.tgt[i]; self.fx.set(i, self.cur[i]); } self.mc = self.mix; self.oc = if self.on { 1.0 } else { 0.0 }; self.settled = true; self.fx.ready(self.sr); }

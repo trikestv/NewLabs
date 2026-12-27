@@ -194,13 +194,16 @@ impl Sampler {
     pub fn run(&mut self, l: &mut [f32], r: &mut [f32], sr: f32) { let s = match &self.smp { Some(s) => s.clone(), None => return }; let at = 1.0 / (self.p[2].max(0.5) * 0.001 * sr); let rl = 1.0 / (self.p[3].max(2.0) * 0.001 * sr); let g = db(self.p[4]);
         for v in self.v.iter_mut() { for i in 0..l.len() { if v.held { v.amp = (v.amp + at).min(1.0); } else { v.amp -= rl; } if v.pos >= v.end { if self.p[5] > 0.5 && self.p[0] > 0.5 { v.pos -= v.end; } else { v.on = false; } } if v.amp <= 0.0 && !v.held { v.on = false; } if !v.on { break; } let ef = (((v.end - v.pos) / v.st) as f32 / 96.0).min(1.0); let a = v.amp * v.vel * g * ef; l[i] += s.read(0, v.pos) * a; r[i] += s.read(1, v.pos) * a; v.pos += v.st; } } self.v.retain(|v| v.on); }
 }
-pub enum Inst { None, Synth(Synth), Drums(Drums), Sampler(Sampler) }
+/// Instrument fourni de l'extérieur (plugin, dans l'application Windows). Il reçoit le bloc entier, avec la place exacte de chaque note.
+pub trait ExtInst { fn on(&mut self, n: u8, v: f32); fn off(&mut self, n: u8); fn all_off(&mut self); /** Les notes suivantes tombent sur l'échantillon `i` du bloc. */ fn a(&mut self, i: usize); fn run(&mut self, l: &mut [f32], r: &mut [f32], c: &crate::fx::Ctx); fn lat(&self) -> usize; }
+pub enum Inst { None, Synth(Synth), Drums(Drums), Sampler(Sampler), Ext(Box<dyn ExtInst>) }
 impl Inst {
-    pub fn on(&mut self, n: u8, v: f32, sr: f32) { match self { Inst::Synth(s) => s.on(n, v, sr), Inst::Drums(s) => s.on(n, v, sr), Inst::Sampler(s) => s.on(n, v, sr), _ => {} } }
-    pub fn off(&mut self, n: u8) { match self { Inst::Synth(s) => s.off(n), Inst::Drums(s) => s.off(n), Inst::Sampler(s) => s.off(n), _ => {} } }
-    pub fn all_off(&mut self) { match self { Inst::Synth(s) => s.all_off(), Inst::Sampler(s) => s.all_off(), _ => {} } }
-    pub fn kill(&mut self) { match self { Inst::Synth(s) => s.kill(), Inst::Drums(s) => s.kill(), Inst::Sampler(s) => s.kill(), _ => {} } }
+    pub fn on(&mut self, n: u8, v: f32, sr: f32) { match self { Inst::Synth(s) => s.on(n, v, sr), Inst::Drums(s) => s.on(n, v, sr), Inst::Sampler(s) => s.on(n, v, sr), Inst::Ext(s) => s.on(n, v), _ => {} } }
+    pub fn off(&mut self, n: u8) { match self { Inst::Synth(s) => s.off(n), Inst::Drums(s) => s.off(n), Inst::Sampler(s) => s.off(n), Inst::Ext(s) => s.off(n), _ => {} } }
+    pub fn all_off(&mut self) { match self { Inst::Synth(s) => s.all_off(), Inst::Sampler(s) => s.all_off(), Inst::Ext(s) => s.all_off(), _ => {} } }
+    pub fn kill(&mut self) { match self { Inst::Synth(s) => s.kill(), Inst::Drums(s) => s.kill(), Inst::Sampler(s) => s.kill(), Inst::Ext(s) => s.all_off(), _ => {} } }
     pub fn run(&mut self, l: &mut [f32], r: &mut [f32], sr: f32) { match self { Inst::Synth(s) => s.run(l, r, sr), Inst::Drums(s) => s.run(l, r, sr), Inst::Sampler(s) => s.run(l, r, sr), _ => {} } }
+    pub fn lat(&self) -> usize { if let Inst::Ext(s) = self { s.lat() } else { 0 } }
 }
 pub fn inst_json() -> String {
     let mut o = String::from("{\"patches\":["); for (i, p) in PATCHES.iter().enumerate() { if i > 0 { o.push(','); } o += &format!("{{\"id\":\"{}\",\"fr\":\"{}\",\"en\":\"{}\",\"cat\":\"{}\",\"bank\":\"{}\",\"p\":{:?}}}", p.id, p.fr, p.en, p.cat, p.bank, &defs(i)[..if i == LAB { 27 } else { 13 }]); }

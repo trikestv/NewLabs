@@ -13,7 +13,7 @@ pub struct Track { pub id: i32, pub bus: bool, pub inst: Inst, pub clips: Vec<Cl
     cg: [f32; 2], fresh: bool, pub l: Vec<f32>, pub r: Vec<f32>, pdc: [Delay; 2], pub pk: [f32; 2], dry: [Delay; 2], rms: [f32; 2], abm: f32, lat: usize, pub gr: f32 }
 impl Track {
     fn new(id: i32, bus: bool) -> Self { let d = || [Delay::new(16384), Delay::new(16384)]; Self { id, bus, inst: Inst::None, clips: vec![], notes: vec![], act: Vec::with_capacity(64), slots: vec![], gain: 1.0, pan: 0.0, mute: false, solo: false, monitor: false, sends: vec![], autos: vec![], frozen: None, ab: false, cg: [0.0; 2], fresh: true, l: vec![0.0; BLOCK], r: vec![0.0; BLOCK], pdc: d(), pk: [0.0; 2], dry: d(), rms: [0.0; 2], abm: 0.0, lat: 0, gr: 0.0 } }
-    fn chain_lat(&self) -> usize { if self.frozen.is_some() { 0 } else { self.slots.iter().map(|s| s.lat()).sum::<usize>().min(16000) } }
+    fn chain_lat(&self) -> usize { if self.frozen.is_some() { 0 } else { (self.inst.lat() + self.slots.iter().map(|s| s.lat()).sum::<usize>()).min(16000) } }
 }
 #[derive(Default)] pub struct Calib { pub on: bool, pub t: usize, pub rec: Vec<f32> }
 pub struct Engine { pub sr: f32, pub bpm: f64, pub sig: u32, pub playing: bool, pub pos: f64, pub loop_on: bool, pub ls: f64, pub le: f64, pub metro: bool, pub metro_vol: f32, pub countin: f64, cinl: f64, pub tracks: Vec<Track>, pub smp: Vec<Option<Rc<Sample>>>, pub banks: Vec<Option<Rc<Bank>>>, click: (f32, f32, f32), pub lufs: Lufs, spec: Vec<f32>, si: usize, pub focus: (i32, i32), pub input: [Vec<f32>; 2], pub out: [Vec<f32>; 2], pub tuner: Option<Detector>, pub inpk: [f32; 2], pub calib: Calib, bl: Vec<f32>, br: Vec<f32>, md: [Delay; 2], fft: Fft, pub prev: Option<(Clip, f64)>, pub wrapped: u32, pub mute_out: bool, pub probe: [f32; 2] }
@@ -51,9 +51,9 @@ impl Engine {
                         for (o, m, p) in &segs[..ns] { if *o == wrap { for a in t.act.drain(..) { t.inst.off(a.0); } t.inst.all_off(); } let pe = p + *m as f64; let mut k = t.notes.partition_point(|x| (x.s * spb).round() < *p);
                             loop { let on = t.notes.get(k).map(|x| (x.s * spb).round()).filter(|x| *x < pe); let off = t.act.iter().enumerate().map(|(i, a)| (i, (a.1 * spb).round())).filter(|a| a.1 < pe).min_by(|a, b| a.1.total_cmp(&b.1));
                                 let (at, is_on) = match (on, off) { (Some(a), Some(b)) => if b.1 <= a { (b.1, false) } else { (a, true) }, (Some(a), None) => (a, true), (None, Some(b)) => (b.1, false), _ => break };
-                                let q = o + (at - p).max(0.0) as usize; if q > cur { t.inst.run(&mut t.l[cur..q], &mut t.r[cur..q], sr); cur = q; }
+                                let q = o + (at - p).max(0.0) as usize; if let Inst::Ext(x) = &mut t.inst { x.a(q); } else if q > cur { t.inst.run(&mut t.l[cur..q], &mut t.r[cur..q], sr); cur = q; }
                                 if is_on { let x = t.notes[k]; t.inst.on(x.n, x.v, sr); t.act.push((x.n, x.e)); k += 1; } else if let Some(b) = off { let a = t.act.swap_remove(b.0); if !t.act.iter().any(|z| z.0 == a.0) { t.inst.off(a.0); } } } }
-                        if cur < n { t.inst.run(&mut t.l[cur..], &mut t.r[cur..], sr); } if wrap == n { t.act.clear(); t.inst.all_off(); } }
+                        if let Inst::Ext(x) = &mut t.inst { x.run(&mut t.l, &mut t.r, &Ctx { sr, bpm: self.bpm as f32, beat: beat0, playing: rolling, sc: None }); } else if cur < n { t.inst.run(&mut t.l[cur..], &mut t.r[cur..], sr); } if wrap == n { t.act.clear(); t.inst.all_off(); } }
                     if t.monitor { for i in 0..n { t.l[i] += self.input[0][i]; t.r[i] += self.input[1][i]; } } } }
             self.run_chain(&mut t, beat0, rolling); let audible = !t.mute && (!solo || t.solo || t.bus); let mx = if t.bus { mb } else { mt }; self.mix(&mut t, audible, mx); self.tracks[ti] = t; } }
         // Master

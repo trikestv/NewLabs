@@ -1,0 +1,12 @@
+[package]
+name = "essai-vst"
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+description = "Deux plugins VST3 minuscules, pour les essais de NewLabs : un gain qui retarde de 64 échantillons, un sinus joué au clavier"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+vst3 = "0.3"

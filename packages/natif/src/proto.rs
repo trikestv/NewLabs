@@ -21,6 +21,7 @@ fn un(c: &Value, l: &Lu, out: &mut Vec<Ordre>) -> Result<(), String> {
         "@buf" => { let b = nbs(a.get(1).and_then(|x| x.as_array()).ok_or("tampon attendu")?); let nom = a.get(2).and_then(|x| x.as_str()).ok_or("tampon sans ordre")?; let r = nbs(&a[3..]); taille(nom, &r, b.len())?; Ordre::Tampon(b, nom.into(), r) }
         "@smp" => { let ch = a.get(3).and_then(|x| x.as_array()).ok_or("son sans voie")?.iter().map(|x| l.f32s(x)).collect::<Result<Vec<_>, _>>()?; if ch.is_empty() || ch.len() > 8 || ch.iter().any(|c| c.len() != ch[0].len()) { return Err("son mal formé".into()); } Ordre::Son(id(1)?, Sample { ch, sr: g(2) as f32 }) }
         "@bank" => { let ch = id(2)?.clamp(1, 8); let d = l.i16s(a.get(4).ok_or("banque vide")?)?; Ordre::Banque(id(1)?, Bank { d, ch, sr: g(3) as f32 }) }
+        "@vst" => Ordre::Vst(g(3) as u32, g(1) as i32, Some(id(2)?)), "@vsti" => Ordre::Vst(g(2) as u32, g(1) as i32, None),
         "@mono" => Ordre::Mono(g(1) > 0.0), "@rec" => Ordre::Prise(g(2) > 0.0), "@stoprec" => Ordre::FinPrise,
         "@ask" => { let q = a.get(2).and_then(|x| x.as_array()).ok_or("question vide")?; Ordre::Demande(g(1), q.first().and_then(|x| x.as_str()).ok_or("question sans nom")?.into(), nbs(&q[1..])) }
         x if x.starts_with('@') => return Err(format!("ordre inconnu : {x}")),

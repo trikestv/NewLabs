@@ -1,6 +1,6 @@
 //! Fils audio : un pour la sortie, qui porte le moteur, un pour le micro. La page envoie des ordres et relève les réponses.
-use crate::{coeur::{Coeur, Ordre, Retour}, flux::{Anneau, Suivi}}; use newlabs_dsp::dsp::BLOCK;
-use std::{sync::{atomic::{AtomicBool, Ordering::Relaxed}, mpsc::{channel, sync_channel, Receiver, Sender, SyncSender}, Arc, Mutex}, thread::JoinHandle, time::{Duration, Instant}};
+use crate::{coeur::{Coeur, Ordre, Retour}, flux::{Anneau, Suivi}, vst::Registre}; use newlabs_dsp::dsp::BLOCK;
+use std::{sync::{atomic::{AtomicBool, AtomicU32, Ordering::Relaxed}, mpsc::{channel, sync_channel, Receiver, Sender, SyncSender}, Arc, Mutex}, thread::JoinHandle, time::{Duration, Instant}};
 
 #[derive(Clone, Debug, Default)] pub struct Choix { pub sortie: String, pub exclusif: bool, pub trames: u32, pub sr: u32 }
 #[derive(Clone, Debug, Default)] pub struct Infos { pub sr: f64, pub trames: u32, pub sortie_ms: f64, pub exclusif: bool, pub nom: String, pub format: String }
@@ -25,9 +25,22 @@ impl Moteur {
         #[cfg(not(windows))] { let _ = (id, &self.tr); Err("Pas de micro ici.".into()) }
     }
     pub fn ordres(&self, v: Vec<Ordre>) { for o in v { let _ = self.tx.send(o); } }
+    /// Pareil, en remplaçant chaque plugin demandé par sa moitié audio.
+    pub fn ordres_vst(&self, v: Vec<Ordre>, r: &Registre) { self.ordres(greffe(v, r)); }
     pub fn retours(&self) -> Vec<Retour> { self.rx.lock().map(|r| r.try_iter().take(4096).collect()).unwrap_or_default() }
 }
 impl Drop for Moteur { fn drop(&mut self) { if let Ok(mut m) = self.micro.lock() { *m = None; } self.stop.store(true, Relaxed); if let Some(f) = self.fil.take() { let _ = f.join(); } } }
+
+pub fn greffe(v: Vec<Ordre>, r: &Registre) -> Vec<Ordre> { v.into_iter().map(|o| if let Ordre::Vst(n, id, at) = o { Ordre::Greffe(id, at, r.greffe(n)) } else { o }).collect() }
+
+/// Résultat d'un export : les deux voies, la sonie et la vraie crête.
+pub struct Rendu { pub l: Vec<f32>, pub r: Vec<f32>, pub lufs: f64, pub tp: f64 }
+/// Export sans attendre la carte son, sur le fil qui appelle : même déroulé que `renderProject` dans `host.ts`. `avance` va de 0 à 1000.
+pub fn rend(v: Vec<Ordre>, sr: f32, de: f64, n: usize, avance: &AtomicU32, stop: &AtomicBool) -> Result<Rendu, String> {
+    if n == 0 || n > sr as usize * 3600 * 3 { return Err("Durée d’export refusée.".into()); } let mut c = Coeur::new(sr); let f = |n: &str, a: &[f64]| newlabs_dsp::ffi::appelle(n, a).unwrap_or(0.0); for o in v { c.ordre(o, &mut |_| {}); } f("snap", &[]); let lat = f("latency", &[]) as i64; f("seek", &[de]); f("play", &[0.0]); let (mut l, mut r) = (vec![0f32; n], vec![0f32; n]); let (mut a, mut b) = ([0f32; BLOCK], [0f32; BLOCK]); let mut q = -lat;
+    while q < n as i64 { c.bloc(None, &mut a, &mut b, &mut |_| {}); let (s, m) = ((-q).max(0) as usize, (n as i64 - q).min(BLOCK as i64) as usize); if s < m { let d = q.max(0) as usize; l[d..d + m - s].copy_from_slice(&a[s..m]); r[d..d + m - s].copy_from_slice(&b[s..m]); } q += BLOCK as i64; if q & 0x3fff == 0 || q >= n as i64 { avance.store((q.max(0) as f64 / n as f64 * 1000.0) as u32, Relaxed); if stop.load(Relaxed) { return Err("annulé".into()); } } }
+    Ok(Rendu { l, r, lufs: f("lufs_int", &[]), tp: f("true_peak", &[]) })
+}
 
 /// Moteur et file de sortie : le pilote demande le nombre d'échantillons qu'il veut, le moteur avance par blocs de 128.
 pub struct Table { pub c: Coeur, l: Vec<f32>, r: Vec<f32>, lu: usize, suivi: Option<(Arc<Anneau>, Suivi, usize)>, t: f64, n: usize }

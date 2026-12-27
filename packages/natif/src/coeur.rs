@@ -1,11 +1,13 @@
 //! Pont vers le moteur, comme `packages/audio-engine/src/core.js` : mêmes ordres, mêmes réponses. Si l'un change, change l'autre.
-use newlabs_dsp::{dsp::BLOCK, engine::Engine, ffi, inst::{Bank, Sample}}; use std::rc::Rc;
+use newlabs_dsp::{dsp::BLOCK, engine::Engine, ffi, inst::{Bank, Inst, Sample}, fx::{Ctx, Fx, Slot}}; use std::rc::Rc;
 
 /// Un ordre de la page. Les gros tableaux arrivent déjà rangés : le fil audio n'a rien à copier.
-pub enum Ordre { Appel(String, Vec<f64>), Tampon(Vec<f64>, String, Vec<f64>), Son(usize, Sample), Banque(usize, Bank), Mono(bool), Prise(bool), FinPrise, Demande(f64, String, Vec<f64>), /** Interne : le micro vient d'être branché (anneau, fréquence, taille d'un paquet) ou débranché. */ Micro(Option<(std::sync::Arc<crate::flux::Anneau>, f64, usize)>) }
+pub enum Ordre { Appel(String, Vec<f64>), Tampon(Vec<f64>, String, Vec<f64>), Son(usize, Sample), Banque(usize, Bank), Mono(bool), Prise(bool), FinPrise, Demande(f64, String, Vec<f64>), /** Interne : le micro vient d'être branché (anneau, fréquence, taille d'un paquet) ou débranché. */ Micro(Option<(std::sync::Arc<crate::flux::Anneau>, f64, usize)>), /** Plugin demandé par la page : son numéro, la piste, la place dans la chaîne (aucune : c'est l'instrument). */ Vst(u32, i32, Option<usize>), /** Interne : le même, avec sa moitié audio. Absente, une case vide garde l'ordre de la chaîne. */ Greffe(i32, Option<usize>, Option<Box<crate::vst::Greffon>>) }
 /// Ce que le moteur renvoie à la page.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Retour { Mesure { b: f64, roll: f64, cin: f64, m: Vec<f32>, sp: Vec<f32>, load: f32 }, Prise { b: f64, wrap: bool, l: Vec<f32>, r: Option<Vec<f32>> }, FinPrise, Reponse(f64, f64), Perdu(String), MicroPerdu(String) }
+/// Case d'un plugin introuvable : le son passe tel quel.
+struct Rien; impl Fx for Rien { fn set(&mut self, _i: usize, _v: f32) {} fn run(&mut self, _l: &mut [f32], _r: &mut [f32], _c: &Ctx) {} }
 struct Rec { l: Vec<f32>, r: Vec<f32>, b: f64, w: f64, st: bool }
 /// Micro mono branché sur une entrée stéréo : garde le côté qui porte le son, ou la moyenne des deux.
 struct Centre { a: f32, b: f32, x: f32, y: f32, o: [f32; BLOCK] }
@@ -29,7 +31,8 @@ impl Coeur {
             Ordre::Mono(m) => self.mono = m,
             Ordre::Prise(st) => self.rec = Some(Rec { l: Vec::with_capacity(4096 + BLOCK), r: Vec::with_capacity(4096 + BLOCK), b: -1.0, w: Self::f("wraps", &[]), st }),
             Ordre::FinPrise => { self.vide(false, dehors); self.rec = None; dehors(Retour::FinPrise); }
-            Ordre::Micro(_) => {}
+            Ordre::Micro(_) | Ordre::Vst(..) => {}
+            Ordre::Greffe(id, at, g) => { let sr = self.sr; if let Some(t) = ffi::e().track(id) { match at { Some(i) => { let i = i.min(t.slots.len()); let fx: Box<dyn Fx> = match g { Some(g) => g, None => Box::new(Rien) }; t.slots.insert(i, Slot::ext(fx, sr)); } None => t.inst = match g { Some(g) => Inst::Ext(g), None => Inst::None } } } }
             Ordre::Demande(id, n, a) => dehors(Retour::Reponse(id, Self::f(&n, &a))),
         }
     }
@@ -45,5 +48,7 @@ impl Coeur {
     pub fn charge(&mut self, c: f32) { self.charge = c; }
     fn mesure(&self) -> Retour { Self::f("meters", &[]); let m = ffi::floats().to_vec(); Self::f("spectrum", &[]); Retour::Mesure { b: Self::f("beat", &[]), roll: Self::f("rolling", &[]), cin: Self::f("counting", &[]), m, sp: ffi::floats().to_vec(), load: self.charge } }
 }
+/// Rend tout ce que le moteur tenait (pistes, sons, plugins) avant la fin du fil, et pas pendant.
+impl Drop for Coeur { fn drop(&mut self) { ffi::oublie(); } }
 /// Les nombres minuscules (fins de réverbe) ralentissent beaucoup un processeur : ce fil les compte comme zéro.
 pub fn sans_denormaux() { #[cfg(target_arch = "x86_64")] unsafe { let mut m: u32 = 0; std::arch::asm!("stmxcsr [{}]", in(reg) &mut m, options(nostack)); m |= 0x8040; std::arch::asm!("ldmxcsr [{}]", in(reg) &m, options(nostack)); } }
