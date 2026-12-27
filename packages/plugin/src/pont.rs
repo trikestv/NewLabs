@@ -17,7 +17,7 @@ impl Pont {
             "pret" => { self.vu.store(self.neuf.load(Relaxed), Relaxed); vec![self.tout(), self.presets()] }
             "etat" => { let Some(e) = d.e else { return vec![] }; let (regles, s) = self.p.remplace(e, false); for (r, v) in regles { if let Some(b) = self.p.borne(r) { h.change(numero(r), b.vers(v)); } } if s.noms { h.relis(s); } vec![] }
             "regle" => { let l: Vec<(usize, f32)> = d.r.iter().filter_map(|(n, v)| Some((rang(*n)?, *v))).collect(); for (r, v) in self.p.regle(&l, d.pre, &d.sc) { if let Some(b) = self.p.borne(r) { h.change(numero(r), b.vers(v)); } } vec![] }
-            "tic" => self.tic(&d, h), "presets" => if d.d > 0.0 && d.d == partage::date() { vec![] } else { vec![self.presets()] },
+            "tic" => self.tic(&d, h), "presets" => if d.d > 0.0 && d.d == partage::date() { /* rien de neuf : la page garde ce qu'elle a, sans attendre */ vec![json!({ "t": "presets", "d": d.d })] } else { vec![self.presets()] },
             "presets_ecris" => match partage::ecris(d.x.as_deref().unwrap_or("")) { Ok(()) => vec![json!({ "t": "presets_ok", "d": partage::date() })], Err(e) => vec![json!({ "t": "souci", "m": e })] },
             _ => vec![],
         }

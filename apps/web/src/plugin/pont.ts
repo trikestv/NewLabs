@@ -26,11 +26,11 @@ function automate(L: [number, number][]) { const p = get().project, n = performa
   montre(produce(p, d => { const t = d.tracks[1], g = ((d as any).plug ??= { ...P0 }); for (const [k, v] of L) { if (k < 4) { if (k) g[['', 'dosage', 'entree', 'sortie'][k]] = v; else t.ab = v > 0.5; continue; } const f = t.fx[Math.floor((k - 100) / 40)], q = (k - 100) % 40; if (!f) continue; if (q === 0) f.on = v > 0.5; else if (q === 1) f.mix = v; else { const x = fxDef(f.id)?.ps[q - 2]; if (x) f.p[x.k] = v; } } }), false); }
 
 /** Ces effets dessinent le spectre : il n'est demandé que pour eux. */
-const SPECTRE = new Set(['eq_visual', ...FX.filter(d => ['eq', 'filter', 'dyn', 'comp', 'clean', 'dist'].includes(d.cat)).map(d => d.id)]); let calme = 0, presets: ((x: string, d: number) => void) | null = null, vuP = 0, ok: (() => void) | null = null, souci: ((m: string) => void) | null = null;
+const SPECTRE = new Set(['eq_visual', ...FX.filter(d => ['eq', 'filter', 'dyn', 'comp', 'clean', 'dist'].includes(d.cat)).map(d => d.id)]); let calme = 0, presets: ((x: string | null) => void) | null = null, vuP = 0, ok: (() => void) | null = null, souci: ((m: string) => void) | null = null;
 export let retard = 0;
 window.nlRecoit = L => { for (const m of L) {
   if (m.t === 'etat') { host.srDehors = m.sr || 48000; montre(projet(m.e), true); }
-  else if (m.t === 'presets') { vuP = m.d; presets?.(m.x, m.d); presets = null; } else if (m.t === 'presets_ok') { vuP = m.d; ok?.(); ok = souci = null; } else if (m.t === 'souci') { souci?.(m.m); ok = souci = null; }
+  else if (m.t === 'presets') { vuP = m.d; presets?.(m.x ?? null); presets = null; } else if (m.t === 'presets_ok') { vuP = m.d; ok?.(); ok = souci = null; } else if (m.t === 'souci') { souci?.(m.m); ok = souci = null; }
   else if (m.t === 'm') { if (m.p) automate(m.p); const [a, b, c, d] = m.c, nv = Math.max(a, b, c, d); calme = nv > 1e-4 ? 0 : calme + 1; const live = m.j || calme < 12; retard = m.r; if (get().playing !== live) put({ playing: live }); if (get().project && Math.abs(get().project!.bpm - m.b) > 0.01) put({ project: { ...get().project!, bpm: m.b } });
     host.mesure({ b: m.k, roll: m.j ? 1 : 0, tracks: new Map([[MOI, [c, d]], [COTE, [a, b]]]), pa: m.s[0], pb: m.s[1], ...(m.sp && { sp: Float32Array.from(m.sp) }) }); }
 } };
