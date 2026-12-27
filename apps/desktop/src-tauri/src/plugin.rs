@@ -4,7 +4,7 @@ use serde_json::{json, Value}; use std::{fs, path::{Path, PathBuf}};
 /// Vide si l'application a été compilée sans lui : la page ne propose alors rien.
 static PLUGIN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/NewLabs.vst3"));
 const POSE: &str = "--plugin-installe"; const RETIRE: &str = "--plugin-retire";
-fn dossier() -> Option<PathBuf> { if let Some(d) = std::env::var_os("NEWLABS_VST3") { return Some(d.into()); } if cfg!(windows) { std::env::var_os("CommonProgramFiles").map(|d| PathBuf::from(d).join("VST3")) } else { None } }
+fn dossier() -> Option<PathBuf> { if cfg!(windows) { std::env::var_os("CommonProgramFiles").map(|d| PathBuf::from(d).join("VST3")) } else { None } }
 fn cible() -> Result<PathBuf, String> { Ok(dossier().ok_or("dossier des plugins introuvable")?.join("NewLabs.vst3")) }
 
 /// Un logiciel ouvert tient l'ancien fichier : il est mis de côté sous un autre nom, et disparaît à l'installation suivante.
