@@ -1,7 +1,7 @@
 # Site et serveur NewLabs dans une seule image. À lancer depuis la racine du dépôt : docker compose -f apps/server/compose.yml up -d --build
 FROM node:24-slim AS site
 WORKDIR /app
-COPY package.json package-lock.json tsconfig.json ./
+COPY package.json package-lock.json tsconfig.json newlabs.config.json ./
 COPY apps/web/package.json apps/web/
 COPY apps/server/package.json apps/server/
 COPY apps/desktop/package.json apps/desktop/

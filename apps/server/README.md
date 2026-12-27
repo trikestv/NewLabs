@@ -2,7 +2,7 @@
 
 Comptes, publications, messages, communautés, défis, projets à plusieurs, offres et modération. Un seul programme Node, une base SQLite, un dossier de fichiers. Il sert aussi le site.
 
-Sans lui, le studio marche quand même : seules les pages « Communauté » en ont besoin.
+Sans lui, le studio marche quand même et la communauté n'apparaît pas. S'il tombe en panne, elle affiche « momentanément indisponible » et revient toute seule.
 
 ## Lancer
 
@@ -25,7 +25,7 @@ studio.exemple.fr {
 }
 ```
 
-Dans l'application Windows, entre cette adresse dans « Communauté ».
+Écris ensuite cette adresse dans `newlabs.config.json`, à la racine du dépôt, puis publie une version : le site et les applications s'y relient tout seuls. Personne n'a d'adresse à saisir.
 
 ## Réglages
 

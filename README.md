@@ -17,7 +17,7 @@ Studio de musique gratuit, en site web et en application Windows : enregistrer, 
 - **Séparation IA** (4 ou 6 pistes) et **détection d'accords**, sur l'appareil, avec exports.
 - **Mastering** : 8 styles calés en LUFS.
 - **Lecteur** : bibliothèque, file d'attente, playlists, favoris, pochettes, commandes du clavier et du téléphone. **Platines** : deux morceaux calés sur les temps, égaliseur, filtre, écho, boucles, repères, enregistrement du mix.
-- **Communauté** (avec un serveur NewLabs, à héberger soi-même) : comptes, profils, publications, commentaires, abonnements, messages, groupes, défis et concours, offres de sons et de services, et **projets à plusieurs en direct**.
+- **Communauté** (quand le serveur NewLabs est en ligne) : comptes, profils, publications, commentaires, abonnements, messages, groupes, défis et concours, offres de sons et de services, et **projets à plusieurs en direct**.
 - **Import** : WAV, MP3, OGG, FLAC, M4A, AIFF, MIDI, .newlabs. **Export** : WAV, MP3, FLAC, MIDI, pistes séparées, .newlabs, plus OGG et M4A si le navigateur sait les encoder.
 - **Téléphone et tablette** : interface adaptée, site installable, studio utilisable hors connexion.
 - **Accessibilité** : taille des pages, contraste renforcé, moins de mouvement, navigation au clavier, couleurs au choix. Français et anglais.
@@ -51,7 +51,7 @@ npm run build && NEWLABS_ADMIN=mon_pseudo npm run server      # http://localhost
 docker compose -f apps/server/compose.yml up -d --build       # ou avec Docker
 ```
 
-En ligne, mets un serveur HTTPS devant (exemple Caddy dans [apps/server/README.md](apps/server/README.md)) : le micro et l'installation sur téléphone l'exigent. L'application Windows et tout autre NewLabs s'y relient avec son adresse, dans « Communauté ».
+En ligne, mets un serveur HTTPS devant (exemple Caddy dans [apps/server/README.md](apps/server/README.md)) : le micro et l'installation sur téléphone l'exigent. L'adresse du serveur est écrite une seule fois, dans [`newlabs.config.json`](newlabs.config.json) (ou dans la variable `NEWLABS_SERVER` à la compilation) : le site, l'application Windows et l'application Android la lisent là. Les utilisateurs ne la voient jamais. Une adresse publique sans HTTPS est ignorée, et la communauté reste masquée : un mot de passe y passerait en clair.
 
 ## Tester
 
