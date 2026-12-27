@@ -1,4 +1,4 @@
-{ "name": "newlabs", "private": true, "version": "3.0.0", "license": "MIT", "type": "module",
+{ "name": "newlabs", "private": true, "version": "3.1.0", "license": "MIT", "type": "module",
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
     "wasm": "sh packages/audio-engine/dsp/build-wasm.sh",
@@ -6,6 +6,6 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "npm run test:dsp && npm run test:desktop && npm run test:unit && npm run test:server", "test:dsp": "cargo test --release --manifest-path packages/audio-engine/dsp/Cargo.toml && cargo test --release --manifest-path packages/natif/Cargo.toml",
     "test:desktop": "mkdir -p apps/desktop/src-tauri/target && rustc --edition 2021 --test apps/desktop/src-tauri/src/sounds.rs -o apps/desktop/src-tauri/target/test-sons && apps/desktop/src-tauri/target/test-sons",
-    "test:unit": "vitest run", "test:server": "npm test -w @newlabs/server", "server": "npm start -w @newlabs/server", "build:app": "npm run build && node tools/alleger.mjs", "test:e2e": "cargo build --release --manifest-path packages/natif/Cargo.toml --example pont && playwright test",
+    "test:unit": "vitest run", "test:server": "npm test -w @newlabs/server", "server": "npm start -w @newlabs/server", "build:app": "npm run build && node tools/alleger.mjs", "test:e2e": "cargo build --release --manifest-path packages/natif/Cargo.toml --example pont && cargo build --release --manifest-path packages/natif/essai-vst/Cargo.toml && playwright test",
     "desktop:dev": "npm run tauri -w @newlabs/desktop -- dev", "desktop:build": "npm run tauri -w @newlabs/desktop -- build" },
   "devDependencies": { "@playwright/test": "^1.56.0", "@types/react": "^19.0.0", "@types/react-dom": "^19.0.0", "@types/node": "^22.0.0", "@vitejs/plugin-react": "*", "typescript": "^5.9.0", "vite": "^8.0.0", "vitest": "*" } }

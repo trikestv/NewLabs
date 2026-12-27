@@ -33,9 +33,9 @@ pub async fn vst_dossier(app: AppHandle, retire: Option<String>) -> Result<Value
 fn principal<T: Send + 'static>(app: &AppHandle, f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> { let (tx, rx) = channel(); app.run_on_main_thread(move || { let _ = tx.send(f()); }).map_err(e)?; rx.recv_timeout(Duration::from_secs(90)).map_err(|_| "Ce plugin ne répond pas.".to_string()) }
 /// Ouvre un plugin de la liste, avec son état enregistré. Renvoie son numéro.
 #[tauri::command]
-pub async fn vst_charge(app: AppHandle, st: State<'_, Vst>, cid: String, chemin: String, sr: f64, hors_ligne: bool, etat: Option<Vec<u8>>) -> Result<Value, String> {
+pub async fn vst_charge(app: AppHandle, st: State<'_, Vst>, cid: String, chemin: String, sr: f64, hors_ligne: bool, etat: Option<String>) -> Result<Value, String> {
     let c = cache(&app); let t: Vec<&Fiche> = c.values().flat_map(|l| &l.fiches).filter(|f| f.cid == cid).collect(); let f = t.iter().find(|f| f.chemin == chemin).or(t.first()).map(|f| (*f).clone()).ok_or("Ce plugin n’est pas sur cet ordinateur.")?; if !(8000.0..=384000.0).contains(&sr) { return Err("fréquence refusée".into()); }
-    let r = st.r.clone(); principal(&app, move || { let mut r = r.lock().map_err(e)?; let n = r.charge(&f, sr, hors_ligne, etat.as_deref())?; let i = r.vois(n).ok_or("plugin perdu")?; Ok(json!({ "num": n, "latence": i.latence(), "fenetre": i.commande().is_some() && cfg!(windows) })) })?
+    let etat = etat.and_then(|s| { use base64::Engine; base64::engine::general_purpose::STANDARD.decode(s).ok() }); let r = st.r.clone(); principal(&app, move || { let mut r = r.lock().map_err(e)?; let n = r.charge(&f, sr, hors_ligne, etat.as_deref())?; let i = r.vois(n).ok_or("plugin perdu")?; Ok(json!({ "num": n, "latence": i.latence(), "fenetre": i.commande().is_some() && cfg!(windows) })) })?
 }
 #[tauri::command]
 pub async fn vst_libere(app: AppHandle, st: State<'_, Vst>, num: u32) -> Result<(), String> { let r = st.r.clone(); principal(&app, move || { #[cfg(windows)] newlabs_natif::fenetre::ferme(num); if let Ok(mut r) = r.lock() { r.libere(num); } }) }
