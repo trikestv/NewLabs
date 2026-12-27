@@ -1,5 +1,5 @@
 // Projet partagé : modifications nommées par piste et par clip. La dernière reçue gagne ; deux personnes sur deux clips différents ne se gênent jamais.
-const FIELDS = ['name', 'bpm', 'sig', 'key', 'loop', 'markers', 'lyrics', 'punch'], T = ['name', 'kind', 'color', 'vol', 'pan', 'mute', 'ab', 'fx', 'pre', 'sends', 'autos', 'synth', 'drums', 'sampler', 'frozen', 'arp', 'mon'];
+const FIELDS = ['name', 'bpm', 'sig', 'key', 'loop', 'markers', 'lyrics', 'punch'], T = ['name', 'kind', 'color', 'vol', 'pan', 'mute', 'ab', 'fx', 'pre', 'sends', 'autos', 'synth', 'drums', 'sampler', 'frozen', 'arp', 'mon', 'vsti'];
 const obj = x => x && typeof x === 'object' && !Array.isArray(x), id = x => typeof x === 'string' && x.length > 0 && x.length < 60, tid = x => Number.isSafeInteger(x) && x >= 0, safe = k => k !== '__proto__' && k !== 'constructor' && k !== 'prototype';
 export function checkDoc(d) { if (!obj(d) || !Array.isArray(d.tracks) || !obj(d.master) || !obj(d.samples)) throw Object.assign(new Error('Projet illisible.'), { code: 400 }); if (d.tracks.length > 500 || !d.tracks.every(t => obj(t) && tid(t.id) && Array.isArray(t.clips))) throw Object.assign(new Error('Projet illisible.'), { code: 400 }); return d; }
 /** Applique les modifications valides sur `d` et renvoie celles qui ont compté. */

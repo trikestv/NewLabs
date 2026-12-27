@@ -111,6 +111,8 @@ export async function renderProject(p: Project, o: { sr?: number; from?: number;
 }
 export const analyze = {
   bpmKey(p: Pcm) { const e = new Offline(p.sr), m = Math.min(p.ch[0].length, p.sr * 90), n = e.put('a', { sr: p.sr, ch: p.ch.map(c => c.subarray(0, m)) }); return { bpm: e.core.x.an_bpm(n) as number, key: e.core.x.an_key(n) as number }; },
+  /** Note jouée par un son court (numéro MIDI, avec ses centièmes), ou -1 s'il n'en a pas de claire. */
+  note(p: Pcm): number { const e = new Offline(p.sr), m = Math.min(p.ch[0].length, p.sr * 4); return e.core.x.an_note(e.put('a', { sr: p.sr, ch: p.ch.map(c => c.subarray(0, m)) })); },
   /** Tempo et position de chaque temps, en secondes. */
   beats(p: Pcm): { bpm: number; beats: number[] } { const e = new Offline(p.sr), v = e.core.floats(e.core.x.ch_tempo(e.put('a', p))); return { bpm: v[0] || 0, beats: [...v.subarray(1)] }; },
   slices(p: Pcm, sens: number, max = 16): number[] { const e = new Offline(p.sr), n = e.put('a', p), k = e.core.x.an_slices(n, sens, max); return [...e.core.floats(k)]; },

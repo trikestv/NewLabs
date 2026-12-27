@@ -19,7 +19,7 @@ export function Roll({ tk, c }: { tk: Track; c: Clip }) {
   const inK = (n: number) => key < 0 || [[0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10]][key > 11 ? 1 : 0].includes((n - (key % 12) + 120) % 12), bl = (n: number) => [1, 3, 6, 8, 10].includes(n % 12);
   const fit = () => { const e = sc.current!; setZ(Math.max(dr ? 56 : 40, Math.min(200, (e.clientWidth - KW - 2) / L))); };
   useEffect(() => { setSlot(document.getElementById('dhx')); }, []);
-  useEffect(() => { fit(); setSel(new Set()); if (dr) return; const e = sc.current!, m = c.notes.length ? c.notes.reduce((s, n) => s + n.n, 0) / c.notes.length : tk.synth && INST.patches[tk.synth.patch]?.cat === 'bass' ? 38 : 64; e.scrollTop = (HI - m) * RH - e.clientHeight / 2; }, [c.id]);
+  useEffect(() => { fit(); setSel(new Set()); if (dr) return; const e = sc.current!, m = c.notes.length ? c.notes.reduce((s, n) => s + n.n, 0) / c.notes.length : tk.sampler ? (tk.sampler.p[0] > 0.5 ? tk.sampler.p[1] : 42) : tk.synth && INST.patches[tk.synth.patch]?.cat === 'bass' ? 38 : 64; e.scrollTop = (HI - m) * RH - e.clientHeight / 2; }, [c.id]);
   useFrame(() => { const b = beatNow() - c.start + c.off, on = b >= 0 && b <= c.len + c.off; if (head.current) { head.current.style.display = on ? '' : 'none'; head.current.style.transform = `translateX(${(b % L) * z}px)`; } });
 
   // ── Où est la souris, sur quelle note, sur quel bord ? ──

@@ -70,3 +70,15 @@ pub fn flac(s: &Sample, bits: u32) -> Vec<u8> {
         w.align(); let c = crc16(&w.o[st..]); w.put(c as u64, 16); p += m; fr += 1; }
     w.o
 }
+
+/// Note jouée par un son court, en numéro MIDI avec ses centièmes, ou -1 s'il n'en a pas de claire (percussion, bruit, accord). Le détecteur couvre 70 à 1000 Hz : trois passages, le son étant tenu pour deux fois plus aigu puis deux fois plus grave, couvrent aussi les 808 et les cloches.
+pub fn note(s: &Sample) -> f32 {
+    let n = s.len().min((s.sr * 4.0) as usize); if n < (s.sr * 0.04) as usize { return -1.0; } let mono: Vec<f32> = (0..n).map(|i| s.ch.iter().map(|c| c[i]).sum::<f32>() / s.ch.len() as f32).collect(); let pk = mono.iter().fold(0f32, |m, x| m.max(x.abs())); if pk < 1e-4 { return -1.0; }
+    let mut all: Vec<(f32, f32, f32)> = vec![]; for (k, w) in [(1.0f32, 1.0f32), (2.0, 0.93), (0.5, 0.86)] {
+        let mut d = crate::pitch::Detector::new(s.sr * k); let mut v: Vec<(f32, f32)> = vec![]; let mut tot = 0.0; for x in mono.iter().chain(std::iter::repeat_n(&0.0, 512)) { if d.push(x / pk) { let l = d.level; if l < 0.01 { continue; } tot += l; if d.conf > 0.82 && d.f0 > 0.0 { let f = d.f0 / k; if (24.0..4500.0).contains(&f) { v.push((69.0 + 12.0 * (f / 440.0).log2(), l * d.conf)); } } } }
+        if v.len() < 4 || tot <= 0.0 { continue; } v.sort_by(|a, b| a.0.total_cmp(&b.0)); let sw: f32 = v.iter().map(|x| x.1).sum(); let mut a = 0.0; let mut m = v[0].0; for x in &v { a += x.1; if a >= sw * 0.5 { m = x.0; break; } }
+        let pres: Vec<_> = v.iter().filter(|x| (x.0 - m).abs() < 0.6).collect(); let q: f32 = pres.iter().map(|x| x.1).sum::<f32>(); let note = pres.iter().map(|x| x.0 * x.1).sum::<f32>() / q; all.push((q / tot * w, q / tot, note)); }
+    // Un son périodique l'est aussi sur une période double : à qualité voisine, l'octave du dessus est la vraie note.
+    let Some(mut b) = all.iter().copied().max_by(|a, b| a.0.total_cmp(&b.0)) else { return -1.0 }; while let Some(h) = all.iter().copied().find(|x| (x.2 - b.2 - 12.0).abs() < 0.6 && x.1 > b.1 * 0.6) { b = h; }
+    if b.1 > 0.45 { b.2 } else { -1.0 }
+}

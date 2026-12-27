@@ -1,0 +1,7 @@
+// Note des sons courts : graves de 808, cloches, sons désaccordés ; rien pour un bruit.
+use newlabs_dsp::{analysis::note, inst::Sample}; const SR: f32 = 44100.0;
+fn son(f: impl Fn(f32) -> f32, d: f32) -> Sample { Sample { ch: vec![(0..(SR * d) as usize).map(|i| f(i as f32 / SR)).collect()], sr: SR } } fn hz(m: f32) -> f32 { 440.0 * ((m - 69.0) / 12.0).exp2() } fn s(p: f32) -> f32 { (p * std::f32::consts::TAU).sin() }
+#[test] fn notes_tenues() { for m in [28.0, 33.0, 40.0, 48.0, 57.0, 60.0, 69.3, 76.0, 84.0] { let f = hz(m); let x = son(|t| (s(f * t) + 0.5 * s(2.0 * f * t) + 0.25 * s(3.0 * f * t)) * 0.4 * (-t * 1.5).exp(), 1.5); let n = note(&x); assert!((n - m).abs() < 0.25, "{m} → {n}"); } }
+#[test] fn grave_808_qui_descend() { let f = hz(33.0); let x = son(|t| { let ph = f * t + 6.0 * (1.0 - (-t * 40.0).exp()) / 4.0; s(ph) * 0.8 * (-t * 1.2).exp() }, 1.8); let n = note(&x); assert!((n - 33.0).abs() < 0.4, "{n}"); }
+#[test] fn cloche_aigue() { let f = hz(88.0); let x = son(|t| s(f * t) * 0.5 * (-t * 3.0).exp() + s(2.0 * f * t) * 0.15 * (-t * 6.0).exp(), 1.2); let n = note(&x); assert!((n - 88.0).abs() < 0.3, "{n}"); }
+#[test] fn bruit_sans_note() { let mut a = 7u32; let v: Vec<f32> = (0..20000).map(|i| { a = a.wrapping_mul(1664525).wrapping_add(1013904223); ((a >> 16) as f32 / 32768.0 - 1.0) * (-(i as f32) / 4000.0).exp() }).collect(); let n = note(&Sample { ch: vec![v], sr: SR }); assert_eq!(n, -1.0); assert_eq!(note(&Sample { ch: vec![vec![0.0; 9000]], sr: SR }), -1.0); assert_eq!(note(&Sample { ch: vec![vec![0.5; 20]], sr: SR }), -1.0); }
