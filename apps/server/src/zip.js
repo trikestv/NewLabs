@@ -1,5 +1,5 @@
 // Contrôle d'une archive reçue : on lit la liste de ses fichiers, sans rien décompresser, et on refuse les programmes et les chemins pièges.
-import fs from 'node:fs/promises'; import { Err } from './err.mjs';
+import fs from 'node:fs/promises'; import { Err } from './err.js';
 const MAL = /\.(exe|scr|com|bat|cmd|ps1|psm1|vbs|vbe|js|jse|mjs|wsf|wsh|hta|msi|msp|msix|lnk|url|reg|dll|sys|cpl|jar|apk|app|dmg|pkg|deb|rpm|sh|command|html?|svg|xht|php|py|rb|pl|iso|img|docm|xlsm)$/i, non = m => { throw new Err(400, m); };
 export async function zipSur(f, size) {
   const h = await fs.open(f, 'r'); try {

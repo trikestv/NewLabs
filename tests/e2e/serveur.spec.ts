@@ -1,5 +1,5 @@
 // Ce que voit une personne selon l'état du serveur : jamais d'adresse à saisir, jamais de détail technique.
-import { expect, test, type Page } from '@playwright/test'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { start } from '../../apps/server/src/main.mjs';
+import { expect, test, type Page } from '@playwright/test'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { start } from '../../apps/server/src/main.js';
 const INTERDIT = /serveur|docker|localhost|adresse du|api\b|http/i, visible = async (p: Page) => p.locator('body').innerText();
 test('aucun serveur prévu : la communauté n’apparaît nulle part', async ({ page }) => {
   await page.goto('/#accueil'); await page.waitForSelector('.nv'); await page.waitForTimeout(600); await expect(page.locator('.nv')).not.toContainText('Communauté'); await page.goto('/#communaute/fil'); await expect(page).toHaveURL(/#accueil/); expect(await visible(page)).not.toMatch(INTERDIT);

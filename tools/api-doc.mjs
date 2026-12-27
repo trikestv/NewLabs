@@ -1,5 +1,5 @@
 // Écrit docs/API.md à partir des routes réelles du serveur : node tools/api-doc.mjs [--verifie]
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { start } from '../apps/server/src/main.mjs'; import { DOC } from '../apps/server/src/doc.mjs';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { start } from '../apps/server/src/main.js'; import { DOC } from '../apps/server/src/doc.js';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nl-')), S = await start({ dir, port: 0, host: '127.0.0.1', quiet: true }), R = S.api.routes; await S.close(); fs.rmSync(dir, { recursive: true, force: true });
 const oubli = R.filter(r => !DOC[r]), trop = Object.keys(DOC).filter(k => !R.includes(k)); if (oubli.length || trop.length) { console.error('Sans description :', oubli, 'En trop :', trop); process.exit(1); }
 const G = {}; for (const r of R) (G[DOC[r][0]] ??= []).push(r); const O = ['Service', 'Comptes', 'Mon compte', 'Fichiers', 'Profils', 'Publications', 'Playlists', 'Messages', 'Notifications', 'Groupes', 'Défis', 'Projets en ligne', 'Partage', 'Premium', 'Modération', 'Administration'];

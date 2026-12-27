@@ -48,6 +48,17 @@ create index abos_user on abos(user, etat);
 create table paiements(id integer primary key, user integer references users(id) on delete set null, abo integer, formule text not null, montant integer not null, devise text not null, etat text not null, rembourse integer not null default 0, stripe text unique, intention text, facture text, created integer not null);
 create index paiements_user on paiements(user); create index paiements_intention on paiements(intention);
 create table evenements(id text primary key, type text not null, t integer not null);
+`, `
+create table commandes(id integer primary key, ref text not null unique, user integer references users(id) on delete set null, formule text not null, montant integer not null, devise text not null default 'eur', promo integer, prise integer, etat text not null, annonce integer, created integer not null, expire integer not null, paye integer, abo integer, avant text);
+create index commandes_user on commandes(user, etat); create index commandes_etat on commandes(etat, expire);
+create table abos2(id integer primary key, user integer references users(id) on delete set null, formule text not null, etat text not null, source text not null, debut integer not null, fin integer, coupe integer not null default 0, prix integer not null default 0, devise text not null default 'eur', promo integer, rappel integer not null default 0, note text not null default '', created integer not null, updated integer not null);
+insert into abos2 select id,user,formule,case when etat='essai' then 'essai' when etat in ('actif','impaye','annule') then 'actif' else 'fini' end,case when source='stripe' then 'achat' else source end,debut,fin,coupe,prix,devise,promo,0,note,created,updated from abos;
+drop table abos; alter table abos2 rename to abos; create index abos_user on abos(user, etat);
+create table paiements2(id integer primary key, user integer references users(id) on delete set null, abo integer, formule text not null, montant integer not null, devise text not null, etat text not null, rembourse integer not null default 0, ref text, commande integer, created integer not null);
+insert into paiements2 select id,user,abo,formule,montant,devise,etat,rembourse,null,null,created from paiements where etat<>'echec';
+drop table paiements; alter table paiements2 rename to paiements; create index paiements_user on paiements(user);
+drop table evenements; drop table tarifs; delete from promo_prises where etat<>'fait';
+alter table promo_prises drop column session; alter table formules drop column stripe; alter table formules drop column stripe_clef; alter table promos drop column stripe; alter table promos drop column stripe_clef;
 `];
 export function open(dir) {
   fs.mkdirSync(path.join(dir, 'fichiers'), { recursive: true }); const d = new DatabaseSync(path.join(dir, 'newlabs.db')); d.exec('pragma journal_mode=wal; pragma foreign_keys=on; pragma busy_timeout=4000; pragma synchronous=normal');

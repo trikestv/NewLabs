@@ -156,13 +156,10 @@ Fichier écrit par `node tools/api-doc.mjs` à partir des routes du serveur. La 
 | `GET /formules` | non | Formules, droits et vendeur. `ouvert: false` : rien à montrer. |  |
 | `GET /abo` | oui | Ma formule, mes droits, mon usage, mes paiements et mon historique. |  |
 | `POST /abo/devis` | oui | Prix exact avec un code, avant tout paiement. | `formule`, `code` |
-| `POST /abo/payer` | oui | Ouvre le paiement chez Stripe et renvoie son adresse, ou active un essai sans carte. | `formule`, `code`, `accord: true`, `langue` |
-| `POST /abo/changer` | oui | Change de formule, au prorata. | `formule` |
-| `POST /abo/resilier` | oui | Résilie à la fin de la période payée. |  |
-| `POST /abo/reprendre` | oui | Annule une résiliation avant la fin. |  |
-| `POST /abo/retracter` | oui | Dans les 14 jours : arrêt immédiat et remboursement complet. | `confirme: true` |
-| `POST /abo/carte` | oui | Adresse de l’espace Stripe : carte et factures. |  |
-| `POST /stripe` | non | Messages de Stripe. Refusés sans signature valable de moins de 5 minutes. |  |
+| `POST /abo/payer` | oui | Crée une commande à régler par virement (IBAN, montant, référence, contenu du QR code), ou active tout de suite ce qui est gratuit. | `formule`, `code`, `accord: true` |
+| `POST /abo/virement` | oui | Annonce que le virement est parti, ou annule la commande en attente. | `annule: true` |
+| `POST /abo/retracter` | oui | Dans les 14 jours : la dernière période achetée est retirée, le vendeur la rembourse par virement. | `confirme: true` |
+| `GET /abo/recu/:id` | oui | De quoi écrire le reçu d’un paiement. |  |
 
 ## Modération
 
@@ -178,18 +175,21 @@ Fichier écrit par `node tools/api-doc.mjs` à partir des routes du serveur. La 
 | --- | --- | --- | --- |
 | `GET /admin/formules` | oui | Formules, avec leurs abonnés. |  |
 | `POST /admin/formules` | oui | Crée une formule. | `nom`, `en`, `descr`, `descr_en`, `prix` (centimes), `periode` (`mois`, `an`), `rang`, `actif`, `droits {}` |
-| `PATCH /admin/formules/:id` | oui | Modifie une formule. Les abonnés en place gardent leur prix. |  |
+| `PATCH /admin/formules/:id` | oui | Modifie une formule. Le nouveau prix vaut pour les prochains achats. |  |
 | `DELETE /admin/formules/:id` | oui | Supprime une formule jamais utilisée. |  |
 | `GET /admin/promos` | oui | Codes promo. |  |
 | `POST /admin/promos` | oui | Crée un code. | `code`, `nom`, `type` (`pct`, `fixe`, `mois`, `essai`), `valeur`, `duree` (mois, 0 : toujours), `formule`, `debut`, `fin`, `max`, `par`, `cond` (`tous`, `nouveaux`, `liste`), `liste[]`, `actif`, `note` |
 | `PATCH /admin/promos/:id` | oui | Modifie un code. |  |
 | `DELETE /admin/promos/:id` | oui | Supprime un code. |  |
-| `GET /admin/paiements` | oui | Paiements reçus, échoués et remboursés. | `?de=` |
-| `GET /admin/abos` | oui | Abonnements. | `?etat=actifs\|renouvellements\|resilies\|tous` |
+| `GET /admin/paiements` | oui | Paiements reçus et remboursés. | `?de=` |
+| `GET /admin/abos` | oui | Abonnements. | `?etat=actifs\|renouvellements\|finis\|tous` |
 | `GET /admin/ventes` | oui | Chiffres de vente sur 12 mois. |  |
+| `GET /admin/virements` | oui | Virements attendus, et achats à rembourser. |  |
+| `POST /admin/virements/:ref` | oui | Virement reçu : active la formule. Ou annule la commande. | `recu: true`, `montant` (centimes), `accepte` (montant trop faible), `annule`, `note` |
+| `POST /admin/paiements/:id` | oui | Note qu’un paiement a été remboursé. | `rembourse: true` |
 | `POST /admin/users/:h/premium` | oui | Offre, retire, suspend ou réactive Premium. | `formule`, `jours` (0 : sans fin), `retirer`, `coupe`, `note` |
 | `GET /admin/vente` | oui | Ce qu’il manque pour ouvrir les ventes. |  |
-| `POST /admin/vente` | oui | Vendeur, ouverture et fermeture des ventes. | `vendeur { nom, adresse, contact, siret, mediateur }`, `voulue` |
+| `POST /admin/vente` | oui | Vendeur, compte qui reçoit les virements, ouverture et fermeture des ventes. | `vendeur { nom, adresse, contact, siret, mediateur, tva }`, `banque { titulaire, iban, bic }` avec `pass`, `voulue` |
 | `GET /admin/etat` | oui | État du service, disque, fichiers, sauvegarde, activité. |  |
 | `GET /admin/erreurs` | oui | Erreurs du serveur. Administrateur. |  |
 | `DELETE /admin/erreurs` | oui | Vide la liste des erreurs. |  |

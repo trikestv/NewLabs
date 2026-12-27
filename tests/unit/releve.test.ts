@@ -1,0 +1,9 @@
+import { expect, test } from 'vitest'; import { centimes, csv, lire, retrouve } from '../../apps/web/src/releve.ts';
+const A = [{ ref: 'NLABCDEFGH', montant: 499 }, { ref: 'NLKMNPQRST', montant: 4990 }, { ref: 'NLVWXYZ234', montant: 499 }];
+test('montants : français, anglais, signes, et ce qui n’en est pas', () => { for (const [s, v] of [['4,99', 499], ['1 234,56', 123456], ['1.234,56', 123456], ['1,234.56', 123456], ['-4.99', -499], ['+49,9 €', 4990], ['12', 1200], ['27/12/2026', null], ['1.234', null], ['VIR', null], ['', null]] as const) expect([s, centimes(s)]).toEqual([s, v]); });
+test('CSV : guillemets, séparateur, retour à la ligne dans un libellé', () => { expect(csv('a;b\n"x;""y""\nz";2\r\n\n')).toEqual([['a', 'b'], ['x;"y"\nz', '2']]); });
+test('relevé CSV français : bonnes références, espaces ajoutés par la banque, débit ignoré', () => { const L = lire('\ufeffDate;Libellé;Débit;Crédit\n27/12/2026;"VIR INST DUPONT NLAB CDEF GH";;4,99\n27/12/2026;VIR NLKMNPQRST;;"40,00"\n28/12/2026;VIR SORTANT NLVWXYZ234;-4,99;\n28/12/2026;COURSES;-12,00;\n'); expect(retrouve(L, A)).toEqual([{ ref: 'NLABCDEFGH', montant: 499, ok: true }, { ref: 'NLKMNPQRST', montant: 4000, ok: false }]); });
+test('relevés OFX et CAMT.053', () => {
+  expect(retrouve(lire('<OFX><BANKTRANLIST><STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261227<TRNAMT>4.99<NAME>M DUPONT &amp; CIE<MEMO>nlabcdefgh</STMTTRN><STMTTRN><TRNAMT>-49.90<MEMO>NLKMNPQRST</STMTTRN></BANKTRANLIST>'), A)).toEqual([{ ref: 'NLABCDEFGH', montant: 499, ok: true }]);
+  expect(retrouve(lire('<Document><Ntry><Amt Ccy="EUR">49.90</Amt><CdtDbtInd>CRDT</CdtDbtInd><RmtInf><Ustrd>NLKMNPQRST</Ustrd></RmtInf></Ntry><Ntry><Amt Ccy="EUR">4.99</Amt><CdtDbtInd>DBIT</CdtDbtInd><Ustrd>NLABCDEFGH</Ustrd></Ntry></Document>'), A)).toEqual([{ ref: 'NLKMNPQRST', montant: 4990, ok: true }]);
+});
