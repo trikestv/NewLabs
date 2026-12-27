@@ -2,7 +2,7 @@
 import http from 'node:http'; import https from 'node:https'; import net from 'node:net'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url'; import { WebSocketServer } from 'ws'; import { open } from './db.js'; import { Err, makeApi } from './api.js';
 const here = path.dirname(fileURLToPath(import.meta.url)), MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.onnx': 'application/octet-stream', '.bin': 'application/octet-stream' };
 /** Origines autorisées à appeler l'API depuis une autre adresse : les applications Windows et Android, et celles que tu ajoutes. */
-const APP = ['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost', 'https://appassets.androidplatform.net'];
+const APP = ['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost', 'https://newlabs.localhost', 'https://appassets.androidplatform.net'];
 /** Sa propre machine ou son réseau : le HTTP simple y est permis. Ailleurs, un mot de passe passerait en clair, donc l'API refuse. */
 const LOCAL = /^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|\[::1\])(:\d+)?$/i;
 export function start(o = {}) {

@@ -33,6 +33,8 @@ Fichier écrit par `node tools/api-doc.mjs` à partir des routes du serveur. La 
 | `PATCH /me` | oui | Modifie mon profil ou mes préférences de visibilité. | `name`, `bio`, `links[]`, `avatar`, `cover` (identifiants de fichiers), `prefs { msg, stats, notifs, recherche, listes }` |
 | `POST /me/pass` | oui | Change le mot de passe et déconnecte les autres appareils. | `old`, `pass` |
 | `POST /me/codes` | oui | Six nouveaux codes de secours. | `pass` |
+| `GET /me/presets` | oui | Mes presets, réglages prêts et effets de pistes, partagés entre le site, l’application et le plugin. `x` est nul si `rev` est déjà le bon. | `?rev=` dernier numéro connu |
+| `PUT /me/presets` | oui | Remplace le document. Refusé (`ok: false`) si un autre appareil a écrit entre-temps : relire, réunir, renvoyer. | `rev` numéro lu, `x` document JSON, 1,5 Mo au plus |
 | `GET /me/sessions` | oui | Appareils connectés. |  |
 | `DELETE /me/sessions/:id` | oui | Déconnecte un appareil. |  |
 | `GET /me/export` | oui | Toutes mes données, en JSON. |  |

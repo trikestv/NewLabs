@@ -59,6 +59,8 @@ insert into paiements2 select id,user,abo,formule,montant,devise,etat,rembourse,
 drop table paiements; alter table paiements2 rename to paiements; create index paiements_user on paiements(user);
 drop table evenements; drop table tarifs; delete from promo_prises where etat<>'fait';
 alter table promo_prises drop column session; alter table formules drop column stripe; alter table formules drop column stripe_clef; alter table promos drop column stripe; alter table promos drop column stripe_clef;
+`, `
+create table presets(user integer primary key references users(id) on delete cascade, rev integer not null, x text not null, t integer not null);
 `];
 export function open(dir) {
   fs.mkdirSync(path.join(dir, 'fichiers'), { recursive: true }); const d = new DatabaseSync(path.join(dir, 'newlabs.db')); d.exec('pragma journal_mode=wal; pragma foreign_keys=on; pragma busy_timeout=4000; pragma synchronous=normal');
