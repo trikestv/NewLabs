@@ -1,8 +1,8 @@
 # NewLabs
 
-Studio de musique gratuit, en site web et en application Windows : enregistrer, composer, mixer, masteriser, écouter, publier. Le studio et tous ses outils IA tournent sur l'appareil. Pas de publicité, pas de mesure d'audience.
+Studio de musique gratuit, en site web, en application Windows et en application Android : enregistrer, composer, mixer, masteriser, écouter, publier. Le studio et tous ses outils IA tournent sur l'appareil. Pas de publicité, pas de mesure d'audience.
 
-**[Télécharger la dernière version pour Windows](https://github.com/trikestv/NewLabs/releases/latest)**
+**[Télécharger la dernière version, Windows et Android](https://github.com/trikestv/NewLabs/releases/latest)**
 
 ## Ce qui marche
 
@@ -18,6 +18,8 @@ Studio de musique gratuit, en site web et en application Windows : enregistrer, 
 - **Mastering** : 8 styles calés en LUFS.
 - **Lecteur** : bibliothèque, file d'attente, playlists, favoris, pochettes, commandes du clavier et du téléphone. **Platines** : deux morceaux calés sur les temps, égaliseur, filtre, écho, boucles, repères, enregistrement du mix.
 - **Communauté** (quand le serveur NewLabs est en ligne) : comptes, profils, publications, commentaires, abonnements, messages, groupes, défis et concours, offres de sons et de services, et **projets à plusieurs en direct**.
+- **Premium** (facultatif, quand le serveur est en ligne) : plus d'espace, plus de projets en ligne, statistiques détaillées. Abonnement mensuel ou annuel, codes promo, résiliation en ligne. Le studio reste gratuit et complet.
+- **Administration** : membres, signalements, contenus, défis, formules, codes promo, paiements, journal, état du serveur.
 - **Import** : WAV, MP3, OGG, FLAC, M4A, AIFF, MIDI, .newlabs. **Export** : WAV, MP3, FLAC, MIDI, pistes séparées, .newlabs, plus OGG et M4A si le navigateur sait les encoder.
 - **Téléphone et tablette** : interface adaptée, site installable, studio utilisable hors connexion.
 - **Accessibilité** : taille des pages, contraste renforcé, moins de mouvement, navigation au clavier, couleurs au choix. Français et anglais.
@@ -26,9 +28,9 @@ Le détail des 50 domaines travaillés, avec ce qui manque, est dans [AMELIORATI
 
 ## Pas encore fait
 
-- **Paiements et abonnements** : aucune vente ni offre payante. Il faut un statut légal et un compte chez un prestataire de paiement.
+- **Vente de Premium** : le code est prêt et essayé contre une copie locale de Stripe, pas contre le vrai service. Il manque les clés Stripe et un vendeur déclaré ([docs/SERVEUR.md](docs/SERVEUR.md)).
 - **Plugins VST et moteur natif dans l'exe** (WASAPI exclusif, ASIO) : l'application utilise WebView2, donc la latence de Chrome.
-- **Applis iOS et Android des magasins** : le site s'installe sur l'écran d'accueil à la place.
+- **Application iOS, et présence dans les magasins** : sur iPhone, le site s'installe sur l'écran d'accueil. L'APK Android est joint aux releases, hors de Google Play.
 - **Signature de l'exe** : Windows SmartScreen affiche un avertissement.
 - Les sons de la banque et les effets sont contrôlés par mesure et par un modèle d'écoute, pas un par un à l'oreille.
 
@@ -44,14 +46,13 @@ npm run dev       # http://localhost:5173
 
 ## Héberger la communauté
 
-Le serveur (`apps/server`) sert aussi le site. Il lui faut Node 22.13 ou Docker, rien d'autre : base SQLite, fichiers sur le disque, aucun service extérieur.
+Le serveur (`apps/server`) sert aussi le site. Il lui faut Docker, ou Node 22.13 : base SQLite, fichiers sur le disque, aucun service extérieur obligatoire.
 
-```sh
-npm run build && NEWLABS_ADMIN=mon_pseudo npm run server      # http://localhost:8787
-docker compose -f apps/server/compose.yml up -d --build       # ou avec Docker
-```
+- Installation, HTTPS, sauvegardes, paiements, dépannage : **[docs/SERVEUR.md](docs/SERVEUR.md)**.
+- API : **[docs/API.md](docs/API.md)**.
+- Application Android, signature, Google Play : **[apps/android/README.md](apps/android/README.md)**.
 
-En ligne, mets un serveur HTTPS devant (exemple Caddy dans [apps/server/README.md](apps/server/README.md)) : le micro et l'installation sur téléphone l'exigent. L'adresse du serveur est écrite une seule fois, dans [`newlabs.config.json`](newlabs.config.json) (ou dans la variable `NEWLABS_SERVER` à la compilation) : le site, l'application Windows et l'application Android la lisent là. Les utilisateurs ne la voient jamais. Une adresse publique sans HTTPS est ignorée, et la communauté reste masquée : un mot de passe y passerait en clair.
+L'adresse du serveur est écrite une seule fois, dans [`newlabs.config.json`](newlabs.config.json) (ou dans la variable `NEWLABS_SERVER` à la compilation) : le site et les deux applications la lisent là. Les utilisateurs ne la voient jamais. Une adresse publique sans HTTPS est ignorée, et la communauté reste masquée : un mot de passe y passerait en clair.
 
 ## Tester
 
@@ -84,13 +85,14 @@ Depuis Linux : installe `mingw-w64` et `nsis`, puis `sh apps/desktop/build-linux
 | `packages/audio-engine/src/banks.json` | découpage de ces fichiers : note, vélocité, variante, boucle, relâchement |
 | `apps/web/public/biblio` | banque de sons : paquets MP3, catalogue, sources |
 | `apps/web/public/modeles`, `compo.bin` | modèles d'IA : graphe de séparation, poids des accords, compositeur |
-| `apps/server` | serveur de la communauté et des projets à plusieurs |
+| `apps/server` | serveur : comptes, communauté, projets à plusieurs, Premium, administration |
 | `tools/` | fabrication des banques et des modèles à partir des fichiers d'origine |
 | `packages/audio-engine/src` | AudioWorklet, synchronisation du projet, rendu hors ligne, encodeurs |
 | `packages/project-format` | modèle de projet, .newlabs, WAV, MIDI |
 | `packages/ui` | boutons rotatifs, faders, menus |
 | `apps/web` | site et studio (React, Zustand) |
 | `apps/desktop` | application Windows (Tauri 2) |
+| `apps/android` | application Android (une fenêtre sur le site) |
 
 La lecture et l'export passent par le même code WebAssembly : l'export sonne comme la lecture. Le catalogue d'effets vit dans `fx.rs` ; l'interface le lit, donc ajouter un effet dans ce fichier suffit pour le voir apparaître.
 
@@ -122,7 +124,8 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 - `mesure.ts` et `analyse.ts` : chaque piste est rendue à part par le vrai moteur, puis mesurée ; les conseils sont des seuils sur ces mesures.
 - `compo.ts` exécute les trois réseaux, `composer.ts` les relie au projet. Fabrication : [tools/compo](tools/compo/README.md).
 - `dj.ts` : platines, en Web Audio. `joue.ts` : lecteur et bibliothèque.
-- `net.ts`, `duo.ts`, `publier.ts` : liaison avec le serveur, projets à plusieurs, publication.
+- `net.ts`, `duo.ts`, `publier.ts` : liaison avec le serveur, projets à plusieurs, publication. `Premium.tsx` : formules, paiement, espace abonné. `Admin.tsx` : administration, chargée seulement pour l'équipe.
+- Côté serveur : `abo.mjs` (formules, droits, codes, paiements), `stripe.mjs`, `admin.mjs`, `db.mjs` (migrations), `outils.mjs` (sauvegarde). Un droit se vérifie toujours là, jamais dans l'interface.
 - `pwa.ts` et `sw.js` : installation et hors connexion.
 
 ## Outils IA
