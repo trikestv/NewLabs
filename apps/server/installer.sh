@@ -10,12 +10,12 @@ dit() { printf '%s\n' "$*"; }; lit() { if [ -f .env ]; then sed -n "s/^$1=//p" .
 stop() { printf 'Arrêt : %s\n' "$*" >&2; exit 1; }
 port=${NEWLABS_PORT:-$(lit NEWLABS_PORT)}; port=${port:-1506}
 a() { command -v "$1" >/dev/null 2>&1; }
-pris() { if a ss; then ss -ltnH "( sport = :$1 )" 2>/dev/null | grep -q .; else (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; fi; }
+pris() { if a ss; then [ -n "$(ss -ltnH "( sport = :$1 )" 2>/dev/null)" ]; else (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; fi; }
 verifie() {
   dit "Système    : $(. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME" || uname -sr), $(uname -m), $(nproc) cœur(s)"
   dit "Mémoire    : $(free -h 2>/dev/null | awk '/^Mem/{print $2" au total, "$7" libres"}')"
   dit "Disque     : $(df -h "$ici" | awk 'NR==2{print $4" libres sur "$2}')"
-  if a docker; then dit "Docker     : $(docker --version | cut -d, -f1)$(docker compose version >/dev/null 2>&1 && echo ', compose présent' || echo ', compose ABSENT')$(docker info >/dev/null 2>&1 || echo ', mais pas de droit de l’utiliser (essaie avec sudo)')"; else dit "Docker     : absent. Voir https://docs.docker.com/engine/install/"; fi
+  if a docker; then dit "Docker     : $(docker --version | cut -d, -f1)$(docker compose version >/dev/null 2>&1 && echo ', compose présent' || echo ', compose ABSENT')$(docker info >/dev/null 2>&1 || echo ', mais inaccessible à ce compte (essaie avec sudo)')"; else dit "Docker     : absent. Voir https://docs.docker.com/engine/install/"; fi
   a node && dit "Node       : $(node -v)"
   for p in 80 443 "$port"; do pris "$p" && dit "Port $p : occupé$(a ss && [ "$(id -u)" = 0 ] && ss -ltnpH "( sport = :$p )" | sed -n 's/.*users:(("\([^"]*\)".*/ par \1/p' | head -1)" || dit "Port $p : libre"; done
   if a ufw; then dit "Pare-feu   : $(ufw status 2>/dev/null | head -1 || echo 'ufw, état lisible en root')"; fi
