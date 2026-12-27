@@ -1,6 +1,6 @@
 // Pas de console en version finale sous Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-mod sounds;
+mod son; mod sounds;
 use std::{fs::File, io::Write, path::PathBuf, sync::Mutex};
 use tauri::{ipc::{InvokeBody, Request, Response}, AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
@@ -98,9 +98,9 @@ fn main() {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(Saving::default())
+        .manage(Saving::default()).manage(son::Son::default())
         .setup(|_app| { #[cfg(windows)] if let Some(w) = _app.get_webview_window("main") { big_icon(&w); } Ok(()) })
-        .invoke_handler(tauri::generate_handler![save_file, save_open, save_chunk, save_close, sound_folders, add_sound_folders, remove_sound_folder, scan_sound_folder, read_sound, open_web])
+        .invoke_handler(tauri::generate_handler![save_file, save_open, save_chunk, save_close, sound_folders, add_sound_folders, remove_sound_folder, scan_sound_folder, read_sound, open_web, son::moteur_appareils, son::moteur_ouvre, son::moteur, son::moteur_micro, son::moteur_ferme])
         .run(ctx)
         .expect("NewLabs n'a pas pu démarrer");
 }

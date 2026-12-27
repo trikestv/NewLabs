@@ -4,7 +4,7 @@ import coreSrc from './core.js?raw';
 import tailSrc from './worklet-tail.js?raw';
 import wasmB64 from './dsp.wasm?b64';
 import { projectEnd, usedSamples, type Pcm, type Project } from '@newlabs/project-format';
-import { Syncer, type FxDef, type InstCat } from './sync.ts'; import { bankReady, failed, loadBank } from './banks.ts';
+import { Syncer, type FxDef, type InstCat } from './sync.ts'; import { bankReady, failed, loadBank } from './banks.ts'; import { Natif, type NatChoix } from './natif.ts';
 
 export const wasmBytes: Uint8Array = Uint8Array.from(atob(wasmB64), c => c.charCodeAt(0));
 export type RecChunk = { t: 'rec'; b: number; wrap: boolean; l: Float32Array; r: Float32Array | null };
@@ -22,25 +22,30 @@ export const INST: InstCat = probe.json('inst_catalog');
 export const fxDef = (id: string) => FX.find(d => d.id === id);
 
 export class AudioHost {
-  ctx: AudioContext | null = null; node: AudioWorkletNode | null = null; sp: ScriptProcessorNode | null = null; core: any = null; mode: 'off' | 'worklet' | 'script' = 'off';
+  ctx: AudioContext | null = null; node: AudioWorkletNode | null = null; sp: ScriptProcessorNode | null = null; core: any = null; mode: 'off' | 'worklet' | 'script' | 'natif' = 'off';
+  /** Application Windows : moteur natif voulu, ou `null` pour celui du navigateur. */ choix: NatChoix | null = null; nat: Natif | null = null; /** La carte son a lâché, ou n'a pas pu s'ouvrir : message à montrer. */ onPanne: ((m: string, micro: boolean) => void) | null = null;
   pcm = new Map<string, Pcm>(); private nums = new Map<string, number>(); private loaded = new Set<string>(); private free = 1; private sync: Syncer | null = null; private proj: Project | null = null; private monId = -1;
   meter: Meter = nullMeter; onMeter = new Set<(m: Meter) => void>(); onRec: ((c: RecChunk) => void) | null = null; private recEnd: (() => void) | null = null; private asks = new Map<number, (v: any) => void>(); private askId = 0; private starting: Promise<void> | null = null;
   stream: MediaStream | null = null; private src: MediaStreamAudioSourceNode | null = null; inputCh = 1; inputInfo: MediaTrackSettings | null = null;
-  get sr() { return this.ctx?.sampleRate ?? 48000; }
+  get sr() { return this.nat?.infos.sr ?? this.ctx?.sampleRate ?? 48000; }
   num = (id: string) => { let n = this.nums.get(id); if (n === undefined) { n = this.free++; this.nums.set(id, n); } return n; };
-  start() { return (this.starting ??= this.boot().catch(e => { this.starting = null; throw e; })).then(async () => { if (this.ctx!.state !== 'running') await this.ctx!.resume().catch(() => {}); }); }
+  start() { return (this.starting ??= this.boot().catch(e => { this.starting = null; throw e; })).then(async () => { if (this.ctx && this.ctx.state !== 'running') await this.ctx.resume().catch(() => {}); }); }
+  /** Change de moteur ou de carte son : tout repart, et le projet est renvoyé en entier. */
+  async rebranche() { await this.starting?.catch(() => {}); const p = this.proj ?? this.sync?.prev ?? null, b = this.meter.b, on = this.mode !== 'off'; this.closeInput(); await this.nat?.ferme(); this.nat = null; this.node?.disconnect(); this.sp?.disconnect(); this.node = this.sp = this.core = null; await this.ctx?.close().catch(() => {}); this.ctx = null; this.mode = 'off'; this.sync = null; this.starting = null; this.loaded.clear(); this.bnum.clear(); this.bids = 0; this.pushing.clear(); this.meter = nullMeter; this.proj = p; if (on) { await this.start(); this.send(['seek', b]); } }
   private async boot() {
+    if (this.choix) { try { this.nat = await Natif.ouvre(this.choix, d => this.recv(d)); this.mode = 'natif'; this.pret(); return; } catch (e: any) { this.nat = null; this.choix = null; this.onPanne?.(String(e?.message ?? e), false); } }
     const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' })); const recv = (e: { data: any }) => this.recv(e.data);
     const make = () => { const n = new AudioWorkletNode(ctx, 'newlabs', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'max', processorOptions: { bytes: wasmBytes } }); n.port.onmessage = recv; n.connect(ctx.destination); this.node = n; this.mode = 'worklet'; };
     const code = coreSrc.replace('export class', 'class') + '\n' + tailSrc, tries: (() => string)[] = [() => new URL('nl-worklet.js', document.baseURI).href, () => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))];
     if (ctx.audioWorklet) for (const u of tries) { try { await ctx.audioWorklet.addModule(u()); make(); break; } catch { /* essai suivant */ } }
     if (this.mode === 'off') { // secours : traitement sur le thread principal
       const core = (this.core = new NLCore(neuf(), ctx.sampleRate)), n = (this.sp = ctx.createScriptProcessor(2048, 2, 2)); let k = 0, t = 0, f = 0, load = 0; n.onaudioprocess = e => { const a = performance.now(), L = e.outputBuffer.length, i0 = e.inputBuffer.getChannelData(0), i1 = e.inputBuffer.getChannelData(1), o0 = e.outputBuffer.getChannelData(0), o1 = e.outputBuffer.getChannelData(1); for (let p = 0; p < L; p += 128) core.step(i0.subarray(p, p + 128), i1.subarray(p, p + 128), o0.subarray(p, p + 128), o1.subarray(p, p + 128), (d: any) => this.recv(d)); k += L; f += L; t += performance.now() - a; if (f > ctx.sampleRate) { load = t / ((f / ctx.sampleRate) * 1000); t = f = 0; } if (k > ctx.sampleRate / 30) { k = 0; const s = core.stats() as any; s.load = load; this.recv(s); } }; n.connect(ctx.destination); this.mode = 'script'; }
-    this.sync = new Syncer(this.send, FX, INST, this.num, false, this.bank); if (this.proj) { const p = this.proj; this.proj = null; this.apply(p); }
+    this.pret();
   }
-  private recv(d: any) { if (d.t === 'm') { this.meter = parseStats(d); this.onMeter.forEach(f => f(this.meter)); } else if (d.t === 'rec') this.onRec?.(d); else if (d.t === 'recend') { this.recEnd?.(); this.recEnd = null; } else if (d.t === 'ans') { this.asks.get(d.id)?.(d.v); this.asks.delete(d.id); } }
-  send = (a: any[]) => { if (this.node) this.node.port.postMessage(a); else if (this.core) { if (a[0] === '@stoprec') { this.core.flush((d: any) => this.recv(d)); this.core.cmd(['@rec', 0]); this.recv({ t: 'recend' }); } else this.core.cmd(a); } };
-  ask(a: any[]): Promise<any> { if (this.core) return Promise.resolve(this.core.cmd(a)); if (!this.node) return Promise.resolve(0); const id = ++this.askId; return new Promise(r => { this.asks.set(id, r); this.node!.port.postMessage(['@ask', id, a]); setTimeout(() => { if (this.asks.delete(id)) r(0); }, 1500); }); }
+  private pret() { this.sync = new Syncer(this.send, FX, INST, this.num, false, this.bank); if (this.proj) { const p = this.proj; this.proj = null; this.apply(p); } }
+  private recv(d: any) { if (d.t === 'm') { this.meter = parseStats(d); this.onMeter.forEach(f => f(this.meter)); } else if (d.t === 'rec') this.onRec?.(d); else if (d.t === 'recend') { this.recEnd?.(); this.recEnd = null; } else if (d.t === 'ans') { this.asks.get(d.id)?.(d.v); this.asks.delete(d.id); } else if (d.t === 'perdu') this.onPanne?.(d.m, false); else if (d.t === 'microperdu') { this.micOuvert = false; this.onPanne?.(d.m, true); } }
+  send = (a: any[]) => { if (this.nat) this.nat.envoie(a); else if (this.node) this.node.port.postMessage(a); else if (this.core) { if (a[0] === '@stoprec') { this.core.flush((d: any) => this.recv(d)); this.core.cmd(['@rec', 0]); this.recv({ t: 'recend' }); } else this.core.cmd(a); } };
+  ask(a: any[]): Promise<any> { if (this.core) return Promise.resolve(this.core.cmd(a)); if (!this.node && !this.nat) return Promise.resolve(0); const id = ++this.askId; return new Promise(r => { this.asks.set(id, r); this.send(['@ask', id, a]); setTimeout(() => { if (this.asks.delete(id)) r(0); }, 1500); }); }
   addPcm(id: string, p: Pcm) { this.pcm.set(id, p); }
   private ensure(p: Project) { for (const id of usedSamples(p)) this.load(id); }
   load(id: string) { const s = this.pcm.get(id); if (!s || this.loaded.has(id) || this.mode === 'off') return; this.loaded.add(id); this.send(['@smp', this.num(id), s.sr, s.ch]); }
@@ -50,7 +55,7 @@ export class AudioHost {
   /** Numéro de la banque dans le moteur en direct ; déclenche son chargement si elle manque. */
   private bank = (n: string) => { const k = this.bnum.get(n); if (k) return { num: k, zones: bankReady(n)!.zones }; void this.push(n); return null; };
   /** Envoie une banque par morceaux de 1 Mo, pour que la lecture en cours ne craque pas. */
-  private async push(n: string) { if (this.pushing.has(n)) return; this.pushing.add(n); const b = await loadBank(n); if (b) { const k = ++this.bids, S = 1 << 19; this.send(['@bank', k, b.ch, b.sr, b.d.length]); for (let i = 0, c = 0; i < b.d.length; i += S) { this.send(['@bankd', k, i, b.d.slice(i, i + S)]); if (++c % 4 === 0) await new Promise(r => setTimeout(r, 0)); } this.bnum.set(n, k); this.sync?.arrived(n); } this.pushing.delete(n); }
+  private async push(n: string) { if (this.pushing.has(n)) return; this.pushing.add(n); const b = await loadBank(n); if (b) { const k = ++this.bids, S = 1 << 19; if (this.nat) this.send(['@bank', k, b.ch, b.sr, b.d]); else { this.send(['@bank', k, b.ch, b.sr, b.d.length]); for (let i = 0, c = 0; i < b.d.length; i += S) { this.send(['@bankd', k, i, b.d.slice(i, i + S)]); if (++c % 4 === 0) await new Promise(r => setTimeout(r, 0)); } } this.bnum.set(n, k); this.sync?.arrived(n); } this.pushing.delete(n); }
   /** Attend que les instruments d'un projet soient dans le moteur, au plus `ms`. Répond tout de suite s'ils y sont déjà ou si leur téléchargement a échoué. */
   async ready(p: Project, ms = 10000) { const miss = () => [...banksOf(p)].some(n => !this.bnum.has(n) && !failed.has(n)), t0 = performance.now(); while (this.sync && miss() && performance.now() - t0 < ms) await new Promise(r => setTimeout(r, 20)); }
   /** Repart d'un moteur vide (changement de projet). */
@@ -58,13 +63,15 @@ export class AudioHost {
 
   // ── Entrée micro ──
   async openInput(o: { deviceId?: string; stereo?: boolean; raw?: boolean }) {
-    this.closeInput(); await this.start(); if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('no mic', 'NotFoundError'); const raw = o.raw !== false;
+    this.closeInput(); await this.start(); if (this.nat) { try { const r = await this.nat.entree(this.choix?.entree ?? ''); this.micOuvert = true; this.inputInfo = { deviceId: r.nom }; } catch (e: any) { throw new DOMException(String(e?.message ?? e), 'OperationError'); } this.inputCh = o.stereo ? 2 : 1; this.send(['@mono', o.stereo ? 0 : 1]); return; }
+    if (!navigator.mediaDevices?.getUserMedia) throw new DOMException('no mic', 'NotFoundError'); const raw = o.raw !== false;
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: o.deviceId ? { exact: o.deviceId } : undefined, echoCancellation: !raw, noiseSuppression: !raw, autoGainControl: !raw, channelCount: { ideal: o.stereo ? 2 : 1 } } });
     this.inputInfo = this.stream.getAudioTracks()[0]?.getSettings() ?? null; this.inputCh = o.stereo ? 2 : 1; this.send(['@mono', o.stereo ? 0 : 1]); this.src = this.ctx!.createMediaStreamSource(this.stream); this.src.connect((this.node ?? this.sp)!);
   }
-  closeInput() { this.src?.disconnect(); this.src = null; this.stream?.getTracks().forEach(t => t.stop()); this.stream = null; this.inputInfo = null; }
+  private micOuvert = false;
+  closeInput() { if (this.nat && this.micOuvert) { this.micOuvert = false; void this.nat.entree(null).catch(() => {}); } this.src?.disconnect(); this.src = null; this.stream?.getTracks().forEach(t => t.stop()); this.stream = null; this.inputInfo = null; }
   /** Latence estimée par le navigateur, en secondes (entrée + sortie). */
-  estLatency() { const c = this.ctx as any; if (!c) return 0; const inp = (this.inputInfo as any)?.latency ?? 0.01; return (c.baseLatency || 0) + (c.outputLatency || 0) + inp + (this.mode === 'script' ? 4096 / this.sr : 0); }
+  estLatency() { if (this.nat) return this.nat.infos.sortie / 1000 + this.nat.micro; const c = this.ctx as any; if (!c) return 0; const inp = (this.inputInfo as any)?.latency ?? 0.01; return (c.baseLatency || 0) + (c.outputLatency || 0) + inp + (this.mode === 'script' ? 4096 / this.sr : 0); }
   startRec(stereo: boolean) { this.send(['@rec', 1, stereo ? 1 : 0]); }
   stopRec(): Promise<void> { return new Promise(r => { this.recEnd = r; this.send(['@stoprec']); setTimeout(r, 1500); }); }
   async calibrate(): Promise<number | null> { this.send(['calib_start']); await new Promise(r => setTimeout(r, 3400)); for (let i = 0; i < 20 && !(await this.ask(['calib_done'])); i++) await new Promise(r => setTimeout(r, 100)); const v = await this.ask(['calib_result']); return v < 0 ? null : v / this.sr; }

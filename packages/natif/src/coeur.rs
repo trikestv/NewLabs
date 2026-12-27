@@ -2,10 +2,10 @@
 use newlabs_dsp::{dsp::BLOCK, engine::Engine, ffi, inst::{Bank, Sample}}; use std::rc::Rc;
 
 /// Un ordre de la page. Les gros tableaux arrivent déjà rangés : le fil audio n'a rien à copier.
-pub enum Ordre { Appel(String, Vec<f64>), Tampon(Vec<f64>, String, Vec<f64>), Son(usize, Sample), Banque(usize, Bank), Mono(bool), Prise(bool), FinPrise, Demande(f64, String, Vec<f64>) }
+pub enum Ordre { Appel(String, Vec<f64>), Tampon(Vec<f64>, String, Vec<f64>), Son(usize, Sample), Banque(usize, Bank), Mono(bool), Prise(bool), FinPrise, Demande(f64, String, Vec<f64>), /** Interne : le micro vient d'être branché (anneau, fréquence, taille d'un paquet) ou débranché. */ Micro(Option<(std::sync::Arc<crate::flux::Anneau>, f64, usize)>) }
 /// Ce que le moteur renvoie à la page.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Retour { Mesure { b: f64, roll: f64, cin: f64, m: Vec<f32>, sp: Vec<f32>, load: f32 }, Prise { b: f64, wrap: bool, l: Vec<f32>, r: Option<Vec<f32>> }, FinPrise, Reponse(f64, f64), Perdu(String) }
+pub enum Retour { Mesure { b: f64, roll: f64, cin: f64, m: Vec<f32>, sp: Vec<f32>, load: f32 }, Prise { b: f64, wrap: bool, l: Vec<f32>, r: Option<Vec<f32>> }, FinPrise, Reponse(f64, f64), Perdu(String), MicroPerdu(String) }
 struct Rec { l: Vec<f32>, r: Vec<f32>, b: f64, w: f64, st: bool }
 /// Micro mono branché sur une entrée stéréo : garde le côté qui porte le son, ou la moyenne des deux.
 struct Centre { a: f32, b: f32, x: f32, y: f32, o: [f32; BLOCK] }
@@ -29,6 +29,7 @@ impl Coeur {
             Ordre::Mono(m) => self.mono = m,
             Ordre::Prise(st) => self.rec = Some(Rec { l: Vec::with_capacity(4096 + BLOCK), r: Vec::with_capacity(4096 + BLOCK), b: -1.0, w: Self::f("wraps", &[]), st }),
             Ordre::FinPrise => { self.vide(false, dehors); self.rec = None; dehors(Retour::FinPrise); }
+            Ordre::Micro(_) => {}
             Ordre::Demande(id, n, a) => dehors(Retour::Reponse(id, Self::f(&n, &a))),
         }
     }

@@ -1,0 +1,28 @@
+// Moteur natif de l'application Windows : mêmes ordres que l'AudioWorklet, envoyés au programme par paquets. Format décrit dans packages/natif/src/proto.rs.
+const inv = <T,>(c: string, a?: any): Promise<T> => (globalThis as any).__TAURI__.core.invoke(c, a);
+export type Appareil = { id: string; nom: string; def: boolean };
+export type NatInfos = { sr: number; trames: number; sortie: number; exclusif: boolean; nom: string; format: string };
+export type NatChoix = { sortie: string; entree: string; exclusif: boolean; trames: number };
+export const natDispo = () => !!(globalThis as any).__TAURI__;
+export const natAppareils = () => inv<{ sorties: Appareil[]; entrees: Appareil[] }>('moteur_appareils');
+
+/** Range des ordres et leurs tableaux dans un seul paquet binaire. */
+export function paquet(q: any[][]): Uint8Array {
+  const T: (Float32Array | Int16Array)[] = []; let o = 0; const t = new TextEncoder().encode(JSON.stringify(q, (_, v) => { if (v instanceof Float32Array || v instanceof Int16Array) { const r = { [v instanceof Float32Array ? 'f' : 'i']: [o, v.length] }; T.push(v); o += Math.ceil(v.byteLength / 8) * 8; return r; } return typeof v === 'boolean' ? +v : v; }));
+  const deb = Math.ceil((4 + t.length) / 8) * 8, u = new Uint8Array(deb + o); new DataView(u.buffer).setUint32(0, t.length, true); u.set(t, 4); let p = deb; for (const v of T) { u.set(new Uint8Array(v.buffer, v.byteOffset, v.byteLength), p); p += Math.ceil(v.byteLength / 8) * 8; } return u;
+}
+export function depaquet(b: ArrayBuffer): any[] {
+  const n = new DataView(b).getUint32(0, true), deb = Math.ceil((4 + n) / 8) * 8; return JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)), (_, v) => (v && Array.isArray(v.f) && Object.keys(v).length === 1 ? new Float32Array(b, deb + v.f[0], v.f[1]) : v));
+}
+export class Natif {
+  private q: any[][] = []; private occupe = false; private t: ReturnType<typeof setInterval> | null = null; private prevu = false; micro = 0;
+  private constructor(public infos: NatInfos, private recu: (d: any) => void) { this.t = setInterval(() => void this.tour(), 30); }
+  static async ouvre(c: NatChoix, recu: (d: any) => void) { return new Natif(await inv<NatInfos>('moteur_ouvre', { sortie: c.sortie, exclusif: c.exclusif, trames: c.trames }), recu); }
+  /** Les ordres d'un même geste partent ensemble, tout de suite après. */
+  envoie(a: any[]) { this.q.push(a); if (!this.prevu) { this.prevu = true; queueMicrotask(() => { this.prevu = false; void this.tour(); }); } }
+  /** Un seul paquet en route à la fois : l'ordre des commandes est garanti. */
+  private async tour() { if (this.occupe || !this.t) return; this.occupe = true; const q = this.q; this.q = []; try { for (const d of depaquet(await inv<ArrayBuffer>('moteur', paquet(q)))) if (this.t) this.recu(d); } catch (e) { if (this.t) this.recu({ t: 'perdu', m: String((e as any)?.message ?? e) }); } finally { this.occupe = false; } if (this.q.length) void this.tour(); }
+  /** Branche le micro choisi, ou le débranche avec `null`. */
+  async entree(id: string | null) { const r = await inv<{ ms: number; nom: string }>('moteur_micro', { id }); this.micro = r.ms / 1000; return r; }
+  async ferme() { if (this.t) clearInterval(this.t); this.t = null; this.q = []; await inv('moteur_ferme').catch(() => {}); }
+}

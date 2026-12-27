@@ -1,0 +1,15 @@
+name: Moteur natif
+# Le moteur natif sur un vrai Windows, avec un câble audio virtuel : la sortie revient dans le micro, donc le retard se mesure.
+on:
+  workflow_dispatch: {}
+  push: { branches: ['essai-*'], paths: ['packages/natif/**', 'packages/audio-engine/dsp/**', '.github/workflows/natif.yml'] }
+permissions: { contents: read }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: LABSN/sound-ci-helpers@v1
+      - run: cargo test --release --manifest-path packages/natif/Cargo.toml
+      - run: cargo run --release --manifest-path packages/natif/Cargo.toml --example carte
