@@ -1,6 +1,6 @@
 # Les 50 améliorations
 
-Bilan : **41 réalisées**, **6 partiellement réalisées**, **3 en attente**. Une amélioration « réalisée » est développée et testée ; la colonne « Limites » dit ce qu’elle ne fait pas.
+Bilan : **41 réalisées**, **8 partiellement réalisées**, **1 en attente**. Une amélioration « réalisée » est développée et testée ; la colonne « Limites » dit ce qu’elle ne fait pas.
 
 Priorité : 21 indispensables, 19 importantes, 10 avancées.
 
@@ -42,7 +42,7 @@ Priorité : 21 indispensables, 19 importantes, 10 avancées.
 | 32 | Gestion des projets | Indispensable | RÉALISÉE | – |
 | 33 | Sauvegarde automatique | Indispensable | RÉALISÉE | Un projet non partagé reste sur l’appareil. |
 | 34 | Historique des modifications | Indispensable | RÉALISÉE | – |
-| 35 | Interface mobile | Indispensable | PARTIELLEMENT RÉALISÉE | Pas d’appli dans les magasins : il faut un compte Apple (99 $ par an) et un compte Google. Essayé dans Chrome au format téléphone, pas sur un iPhone. |
+| 35 | Interface mobile | Indispensable | PARTIELLEMENT RÉALISÉE | Application Android jointe aux releases, essayée sur un émulateur, pas dans un magasin. Sur iPhone, le site s’installe sur l’écran d’accueil ; pas essayé sur un vrai iPhone. |
 | 36 | Personnalisation | Importante | RÉALISÉE | – |
 | 37 | Notifications | Importante | PARTIELLEMENT RÉALISÉE | Il faut un serveur NewLabs en marche, à héberger soi-même. Aucune notification quand NewLabs est fermé. |
 | 38 | Gestion des droits musicaux | Importante | PARTIELLEMENT RÉALISÉE | Pas de dépôt SACEM, de code ISRC ni de détection automatique de contenu protégé. |
@@ -52,11 +52,11 @@ Priorité : 21 indispensables, 19 importantes, 10 avancées.
 | 42 | Outils pour chanteurs et rappeurs | Indispensable | RÉALISÉE | « Proposer une suite » demande un modèle de langage branché. |
 | 43 | Outils pour DJ | Avancée | RÉALISÉE | Pas de pré-écoute au casque séparée ; la hauteur suit la vitesse. |
 | 44 | Compatibilité MIDI | Indispensable | RÉALISÉE | Les boutons d’un contrôleur ne commandent pas encore les réglages. |
-| 45 | Plugins audio (VST) | Avancée | EN ATTENTE | Un navigateur ne peut pas charger de VST, et l’appli Windows utilise le moteur web. Il faut d’abord un moteur audio natif. |
+| 45 | Plugins audio (VST) | Avancée | PARTIELLEMENT RÉALISÉE | VST3 en 64 bits, dans l’application Windows seulement. Essayé avec nos deux plugins d’essai, pas encore avec ceux du commerce. Pas d’automation de leurs réglages. |
 | 46 | Performances | Indispensable | RÉALISÉE | – |
 | 47 | Sécurité et confidentialité | Indispensable | RÉALISÉE | Pas d’audit par un tiers. Sans e-mail, un mot de passe perdu se récupère avec un code de secours. |
 | 48 | Accessibilité | Importante | PARTIELLEMENT RÉALISÉE | Pas essayé avec un lecteur d’écran par une personne concernée. |
-| 49 | Fonctionnalités premium | Avancée | EN ATTENTE | Dépend du paiement (n° 39). Tout reste gratuit en attendant. |
+| 49 | Fonctionnalités premium | Avancée | PARTIELLEMENT RÉALISÉE | Formules, droits, codes promo et paiement sont codés. La vente reste fermée sans clés Stripe ni vendeur déclaré. Le studio reste gratuit. |
 | 50 | Innovations propres à NewLabs | Avancée | RÉALISÉE | – |
 
 ## Sons et fonctions audio
@@ -96,7 +96,7 @@ Sources non utilisées : les conditions de Looperman permettent d’utiliser une
 | 32. Gestion des projets | Impossible de revenir à une idée de la veille. | Versions gardées par projet, à rouvrir ou à copier, en plus du tri et de la recherche. | Essayer sans risque. | Moyenne | `Versions.tsx`, magasin `ver`. |
 | 33. Sauvegarde automatique | Sauvegarde sur un seul appareil. | Sauvegarde locale en continu, et sur le serveur pour un projet partagé. | Rien ne se perd. | Moyenne | IndexedDB, versions du serveur, sauvegarde quotidienne de la base. |
 | 34. Historique des modifications | L’annulation s’effaçait à la fermeture. | Annulation sur 200 étapes, plus des versions datées qui survivent à la fermeture. | Retrouver l’état d’avant. | Moyenne | `autoVersion`. |
-| 35. Interface mobile | Site adapté, mais pas installable. | Installation sur l’écran d’accueil, studio hors connexion, nouvelles pages pour le doigt. | Une vraie appli sur Android et iPhone. | Élevée | `manifest.webmanifest`, `sw.js`, `pwa.ts`. |
+| 35. Interface mobile | Site adapté, mais pas installable. | Installation sur l’écran d’accueil, studio hors connexion, nouvelles pages pour le doigt. | Une vraie appli sur Android et iPhone. | Élevée | `manifest.webmanifest`, `sw.js`, `pwa.ts`, `apps/android`. |
 | 42. Outils pour chanteurs et rappeurs | Paroles écrites dans une autre appli. | Paroles dans le projet, syllabes, schéma de rimes, dictionnaire de rimes, prompteur, tessiture. | Écrire et poser au même endroit. | Moyenne | `Paroles.tsx`, dictionnaires locaux. |
 | 44. Compatibilité MIDI | Un clavier MIDI jouait note à note. | L’arpégiateur et le synthé se jouent au clavier MIDI ; import et export de fichiers MIDI. | Jouer comme sur du matériel. | Moyenne | Web MIDI, `arp.ts`. |
 | 46. Performances | Une banque de 126 Mo aurait ralenti l’appli. | Sons par paquets, téléchargés à l’écoute puis gardés ; compositeur de 1,5 Mo ; appli Windows allégée. | L’appli s’ouvre aussi vite qu’avant. | Élevée | `banque.ts`, `sw.js`, `tools/alleger.mjs`. |
@@ -137,6 +137,6 @@ Sources non utilisées : les conditions de Looperman permettent d’utiliser une
 | 40. Marketplace de samples | Aucune. | Offres de sons, packs, presets, prods et projets, avec catégories, recherche, licence et avis. | Partager ses créations. | Élevée | API `/offers`. |
 | 41. Marketplace de producteurs | Aucune. | Offres de mixage, mastering, collaboration et production, avec avis et contact. | Trouver quelqu’un pour son morceau. | Élevée | Même API, catégories de services. |
 | 43. Outils pour DJ | Aucun. | Deux platines : tempo trouvé, calage sur les temps, égaliseur, filtre, écho, boucles, repères, enchaînement automatique, enregistrement. | Préparer un mix sans autre logiciel. | Élevée | `dj.ts`, `Dj.tsx`. |
-| 45. Plugins audio (VST) | Impossible de charger ses plugins. | Hébergement de plugins VST3 dans l’appli Windows. | Garder ses outils habituels. | Très élevée | Prévu : moteur natif relié au crate `newlabs-dsp`. |
+| 45. Plugins audio (VST) | Impossible de charger ses plugins. | Hébergement de plugins VST3 dans l’appli Windows. | Garder ses outils habituels. | Très élevée | `packages/natif`, `plugins.ts`, `Plugins.tsx`. |
 | 49. Fonctionnalités premium | Aucune. | Offre payante (stockage, qualité, outils). | Financer l’hébergement. | Élevée | Prévu : droits par compte côté serveur. |
 | 50. Innovations propres à NewLabs | Il fallait autre chose qu’une copie. | Un assistant qui agit et mesure au lieu de discuter, un compositeur entraîné maison qui tourne sans connexion, et 12 effets inventés. | Des choses qu’on ne trouve pas réunies ailleurs, sans compte ni envoi de sa musique. | Très élevée | `Assist.tsx`, `compo.ts`, `INVENTIONS.md`. |
