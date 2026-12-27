@@ -34,7 +34,7 @@ fn taille(nom: &str, a: &[f64], n: usize) -> Result<(), String> { let (k, g) = m
 pub fn ecrit(r: &[Retour]) -> Vec<u8> {
     let mut brut: Vec<u8> = vec![]; let mut f = |v: &[f32]| { let o = brut.len(); for x in v { brut.extend_from_slice(&x.to_le_bytes()); } json!({ "f": [o, v.len()] }) };
     let j: Vec<Value> = r.iter().map(|x| match x {
-        Retour::Mesure { b, roll, cin, m, sp, load } => json!({ "t": "m", "b": b, "roll": roll, "cin": cin, "m": f(m), "sp": f(sp), "load": load }),
+        Retour::Mesure { b, roll, cin, m, sp, load, mic } => json!({ "t": "m", "b": b, "roll": roll, "cin": cin, "m": f(m), "sp": f(sp), "load": load, "mic": mic }),
         Retour::Prise { b, wrap, l, r } => { let l = f(l); let r = r.as_ref().map(|r| f(r)); json!({ "t": "rec", "b": b, "wrap": wrap, "l": l, "r": r }) }
         Retour::FinPrise => json!({ "t": "recend" }), Retour::Reponse(id, v) => json!({ "t": "ans", "id": id, "v": v }), Retour::Perdu(m) => json!({ "t": "perdu", "m": m }), Retour::MicroPerdu(m) => json!({ "t": "microperdu", "m": m }),
     }).collect(); let t = serde_json::to_vec(&j).unwrap_or_else(|_| b"[]".to_vec()); let mut o = Vec::with_capacity(t.len() + brut.len() + 16); o.extend_from_slice(&(t.len() as u32).to_le_bytes()); o.extend_from_slice(&t); while o.len() % 8 != 0 { o.push(0); } o.extend_from_slice(&brut); o

@@ -4,7 +4,7 @@ use std::{sync::{atomic::{AtomicBool, AtomicU32, Ordering::Relaxed}, mpsc::{chan
 
 #[derive(Clone, Debug, Default)] pub struct Choix { pub sortie: String, pub exclusif: bool, pub trames: u32, pub sr: u32 }
 #[derive(Clone, Debug, Default)] pub struct Infos { pub sr: f64, pub trames: u32, pub sortie_ms: f64, pub exclusif: bool, pub nom: String, pub format: String }
-/// Micro ouvert : retard en millisecondes et nom de la carte.
+/// Micro ouvert : retard de la carte en millisecondes, et son nom. L'attente avant le moteur s'y ajoute : elle est dans chaque `Mesure`.
 #[derive(Clone, Debug, Default)] pub struct InfosMicro { pub ms: f64, pub nom: String }
 struct Micro { stop: Arc<AtomicBool>, fil: Option<JoinHandle<()>> } impl Drop for Micro { fn drop(&mut self) { self.stop.store(true, Relaxed); if let Some(f) = self.fil.take() { let _ = f.join(); } } }
 pub struct Moteur { tx: Sender<Ordre>, tr: Sender<Retour>, rx: Mutex<Receiver<Retour>>, stop: Arc<AtomicBool>, fil: Option<JoinHandle<()>>, micro: Mutex<Option<Micro>>, boucle: Arc<Anneau>, choix: Choix, pub infos: Infos }
@@ -20,8 +20,8 @@ impl Moteur {
     /// Branche un micro (chaîne vide : celui de Windows par défaut) ou le débranche, sans interrompre la sortie.
     pub fn micro(&self, id: Option<&str>) -> Result<InfosMicro, String> {
         let mut m = self.micro.lock().map_err(|e| e.to_string())?; let _ = self.tx.send(Ordre::Micro(None)); *m = None; let Some(id) = id else { return Ok(InfosMicro::default()) };
-        if self.choix.sortie == "essai" { let n = self.infos.trames as usize; let _ = self.tx.send(Ordre::Micro(Some((self.boucle.clone(), 48000.0, n)))); return Ok(InfosMicro { ms: 10.0 + (n as f64 * 1.25 + 40.0) / 48.0, nom: "Essai".into() }); }
-        #[cfg(windows)] { let a = Arc::new(Anneau::default()); let stop = Arc::new(AtomicBool::new(false)); let ((sr, paquet, ms, nom), fil) = crate::son::micro(id.into(), self.choix.exclusif, self.choix.trames, a.clone(), stop.clone(), self.tr.clone())?; *m = Some(Micro { stop, fil: Some(fil) }); let _ = self.tx.send(Ordre::Micro(Some((a, sr, paquet)))); Ok(InfosMicro { ms: ms + (paquet as f64 * 1.25 + 40.0) * 1000.0 / sr, nom }) }
+        if self.choix.sortie == "essai" { let n = self.infos.trames as usize; let _ = self.tx.send(Ordre::Micro(Some((self.boucle.clone(), 48000.0, n)))); return Ok(InfosMicro { ms: 10.0, nom: "Essai".into() }); }
+        #[cfg(windows)] { let a = Arc::new(Anneau::default()); let stop = Arc::new(AtomicBool::new(false)); let ((sr, paquet, ms, nom), fil) = crate::son::micro(id.into(), self.choix.exclusif, self.choix.trames, a.clone(), stop.clone(), self.tr.clone())?; *m = Some(Micro { stop, fil: Some(fil) }); let _ = self.tx.send(Ordre::Micro(Some((a, sr, paquet)))); Ok(InfosMicro { ms, nom }) }
         #[cfg(not(windows))] { let _ = (id, &self.tr); Err("Pas de micro ici.".into()) }
     }
     pub fn ordres(&self, v: Vec<Ordre>) { for o in v { let _ = self.tx.send(o); } }
@@ -49,7 +49,7 @@ impl Table {
     pub fn ordres(&mut self, p: &Prise) { let tx = &p.tx; for o in p.rx.try_iter() { if let Ordre::Micro(m) = o { self.suivi = m.map(|(a, sr, n)| (a, Suivi::new(sr, self.c.sr as f64, n), n)); continue; } self.c.ordre(o, &mut |r| { let _ = tx.send(r); }); } }
     /// Donne `n` échantillons à `pose(i, gauche, droite)`.
     pub fn sort(&mut self, n: usize, p: &Prise, mut pose: impl FnMut(usize, f32, f32)) {
-        let t0 = Instant::now(); let tx = &p.tx; while self.l.len() - self.lu < n { let mut e = ([0f32; BLOCK], [0f32; BLOCK]); let micro = if let Some((a, s, q)) = &mut self.suivi { s.prend(a, &mut e.0, &mut e.1, *q); true } else { false }; let mut o = ([0f32; BLOCK], [0f32; BLOCK]); self.c.bloc(micro.then_some((&e.0[..], &e.1[..])), &mut o.0, &mut o.1, &mut |r| { let _ = tx.send(r); }); if self.lu > 8192 { self.l.drain(..self.lu); self.r.drain(..self.lu); self.lu = 0; } self.l.extend_from_slice(&o.0); self.r.extend_from_slice(&o.1); }
+        let t0 = Instant::now(); let tx = &p.tx; while self.l.len() - self.lu < n { let mut e = ([0f32; BLOCK], [0f32; BLOCK]); let micro = if let Some((a, s, q)) = &mut self.suivi { self.c.attente(s.retard(a)); s.prend(a, &mut e.0, &mut e.1, *q); true } else { false }; let mut o = ([0f32; BLOCK], [0f32; BLOCK]); self.c.bloc(micro.then_some((&e.0[..], &e.1[..])), &mut o.0, &mut o.1, &mut |r| { let _ = tx.send(r); }); if self.lu > 8192 { self.l.drain(..self.lu); self.r.drain(..self.lu); self.lu = 0; } self.l.extend_from_slice(&o.0); self.r.extend_from_slice(&o.1); }
         for i in 0..n { pose(i, self.l[self.lu + i], self.r[self.lu + i]); } self.lu += n; if self.lu == self.l.len() { self.l.clear(); self.r.clear(); self.lu = 0; }
         self.t += t0.elapsed().as_secs_f64(); self.n += n; let s = self.n as f64 / self.c.sr as f64; if s >= 1.0 { self.c.charge((self.t / s) as f32); self.t = 0.0; self.n = 0; }
     }
