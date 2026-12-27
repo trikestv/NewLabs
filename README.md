@@ -10,6 +10,8 @@ Studio de musique gratuit, en site web, en application Windows et en application
 - **Édition** : plusieurs pistes ou clips choisis à la fois, couper, étirer, transposer, inverser, fondus, automation de chaque réglage, annuler/rétablir (200 étapes), **historique des versions** du projet.
 - **Banque de sons** : 3 249 vrais sons CC0 (2 549 coups, 700 boucles calées sur des mesures entières), 18 packs par style, recherche, filtres, favoris, imports et packs personnels `.nlpack`.
 - **Instruments** : 62 sons et 12 batteries échantillonnés (CC0), un **synthé réglable** (2 oscillateurs sur ondes enregistrées, sub, bruit, filtre, LFO), un **arpégiateur**, sampler, éditeur de notes, clavier MIDI USB.
+- **Moteur audio direct** (application Windows) : relié à la carte son par WASAPI, en partagé ou en exclusif, paquets de 64 à 1024 échantillons, micro suivi à l'échantillon.
+- **Plugins VST3** (application Windows, 64 bits) : effets et instruments, fenêtre du plugin, réglages gardés dans le projet, retard compensé, export compris.
 - **90 effets**, dont [12 inventions NewLabs](INVENTIONS.md), 159 presets modifiables, correction de justesse, réduction de bruit, sidechain, bus et envois.
 - **Assistant** (touche `I`) : demandes en langage courant (« baisse la voix de 3 dB, ajoute de la réverbe »), analyse mesurée du mix et de la voix avec corrections en un clic. Un modèle de langage de ton choix (Ollama, LM Studio ou un service compatible, essayé avec Qwen3 4B) peut l'aider sur les phrases libres.
 - **Compositeur** : accords, mélodie, basse et batterie écrits par trois réseaux entraînés pour NewLabs, 21 styles, suite d'un clip existant, notes modifiables.
@@ -29,9 +31,10 @@ Le détail des 50 domaines travaillés, avec ce qui manque, est dans [AMELIORATI
 ## Pas encore fait
 
 - **Vente de Premium** : le code est prêt et essayé contre une copie locale de Stripe, pas contre le vrai service. Il manque les clés Stripe et un vendeur déclaré ([docs/SERVEUR.md](docs/SERVEUR.md)).
-- **Plugins VST et moteur natif dans l'exe** (WASAPI exclusif, ASIO) : l'application utilise WebView2, donc la latence de Chrome.
-- **Application iOS, et présence dans les magasins** : sur iPhone, le site s'installe sur l'écran d'accueil. L'APK Android est joint aux releases, hors de Google Play.
-- **Signature de l'exe** : Windows SmartScreen affiche un avertissement.
+- **Signature de l'exe** : Windows SmartScreen affiche un avertissement. La demande de certificat gratuit est prête, elle doit être faite par le propriétaire du dépôt ([docs/SIGNATURE.md](docs/SIGNATURE.md)).
+- **Google Play et application iPhone** : l'APK est joint aux releases, hors du magasin. Sur iPhone, le site s'installe sur l'écran d'accueil ; une application y demanderait un compte développeur Apple payant sans rien ajouter.
+- **Pilotes ASIO** : leur kit de développement est sous GPLv3, ce qui changerait la licence de l'exe. Le mode exclusif de WASAPI réserve déjà la carte et accepte des paquets de 128 échantillons.
+- **Plugins** : pas d'automation de leurs réglages, pas de VST2 (format abandonné, sans licence libre). L'hôte est essayé avec nos deux plugins d'essai, pas encore avec ceux du commerce.
 - Les sons de la banque et les effets sont contrôlés par mesure et par un modèle d'écoute, pas un par un à l'oreille.
 
 ## Installer et lancer
@@ -91,6 +94,7 @@ Depuis Linux : installe `mingw-w64` et `nsis`, puis `sh apps/desktop/build-linux
 | `packages/project-format` | modèle de projet, .newlabs, WAV, MIDI |
 | `packages/ui` | boutons rotatifs, faders, menus |
 | `apps/web` | site et studio (React, Zustand) |
+| `packages/natif` | le même moteur hors du navigateur : carte son Windows, micro, plugins VST3 |
 | `apps/desktop` | application Windows (Tauri 2) |
 | `apps/android` | application Android (une fenêtre sur le site) |
 
@@ -127,6 +131,14 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 - `net.ts`, `duo.ts`, `publier.ts` : liaison avec le serveur, projets à plusieurs, publication. `Premium.tsx` : formules, paiement, espace abonné. `Admin.tsx` : administration, chargée seulement pour l'équipe.
 - Côté serveur : `abo.mjs` (formules, droits, codes, paiements), `stripe.mjs`, `admin.mjs`, `db.mjs` (migrations), `outils.mjs` (sauvegarde). Un droit se vérifie toujours là, jamais dans l'interface.
 - `pwa.ts` et `sw.js` : installation et hors connexion.
+
+## Moteur natif et plugins
+
+- `packages/natif/src/coeur.rs` reprend `core.js` ligne pour ligne : si l'un change, change l'autre. `proto.rs` et `natif.ts` décrivent les paquets échangés avec la page. `son.rs` : cartes son. `flux.rs` : le micro et la sortie ont chacun leur horloge, l'écart est rattrapé en continu.
+- Le moteur garde son état par fil (`thread_local` dans `ffi.rs`) : la lecture et un export tournent ensemble sans se toucher.
+- `vst.rs` : une moitié du plugin vit sur le fil principal, l'autre sur le fil audio. La recherche lit chaque plugin dans un programme à part (`NewLabs.exe --lis-plugin`) : s'il plante, NewLabs continue. Côté page : `plugins.ts` et `Plugins.tsx`.
+- `essai-vst` : deux plugins minuscules pour les essais. `cargo run --release --example carte` essaie une carte son, `--example plugins <dossier>` essaie tous les plugins d'un dossier.
+- Une carte son d'essai, sans matériel : `NEWLABS_ESSAI_SON=1`.
 
 ## Outils IA
 

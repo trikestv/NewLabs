@@ -88,8 +88,12 @@ Texte de la licence MIT, valable pour ces deux modèles, avec leurs mentions : �
 | ONNX Runtime Web (Microsoft) | exécute le modèle de séparation | MIT |
 | Inter, JetBrains Mono | polices | SIL OFL 1.1 |
 | Tauri 2, tauri-plugin-dialog | application Windows | MIT ou Apache-2.0 |
+| wasapi, libloading, base64, serde | carte son, plugins et réglages dans l'application Windows | MIT, ISC ou Apache-2.0 |
+| vst3 (coupler-rs), en-têtes VST 3 de Steinberg | plugins VST3 dans l'application Windows | MIT |
 | androidx.webkit | application Android | Apache-2.0 |
 | percent-encoding | noms de fichiers | MIT ou Apache-2.0 |
 | Microsoft WebView2Loader | application Windows | licence du SDK Microsoft WebView2 |
+
+VST est une marque déposée de Steinberg Media Technologies GmbH, enregistrée en Europe et dans d'autres pays.
 
 Le moteur audio (`packages/audio-engine/dsp`) n'a aucune dépendance externe. Les filtres suivent des formules publiques (Audio EQ Cookbook) et la mesure de sonie suit la recommandation ITU-R BS.1770.
