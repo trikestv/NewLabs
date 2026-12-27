@@ -1,0 +1,204 @@
+# API NewLabs, version 1
+
+Fichier écrit par `node tools/api-doc.mjs` à partir des routes du serveur. La même description existe au format OpenAPI : `GET /api/v1/openapi.json`.
+
+- **Adresse :** `https://ton-domaine/api/v1`. Le site, l'application Windows et l'application Android passent tous par là, vers une seule base.
+- **Format :** JSON dans les deux sens, sauf l'envoi d'un fichier (corps brut). Dates en millisecondes, prix en centimes.
+- **Compte :** `Authorization: Bearer <jeton>`. Le jeton vient de l'inscription ou de la connexion. Il expire après 60 jours sans usage et se révoque appareil par appareil. Seule son empreinte est gardée.
+- **Erreurs :** `{ "erreur": "message lisible" }` avec le code HTTP. 400 demande refusée, 401 connexion nécessaire, 402 droit absent de la formule (`droit`, `premium`), 403 interdit, 404 introuvable, 413 trop lourd, 426 connexion non sécurisée, 429 trop de demandes.
+- **Versions :** un changement incompatible sortirait sous `/api/v2`, à côté. Les ajouts restent dans `v1`. L'ancienne adresse sans numéro, `/api`, répond comme `v1`.
+- **Direct :** WebSocket sur `/ws`. Premier message : `{ "t": "auth", "token": "…" }`. Le serveur envoie ensuite `notif`, `message`, et pour un projet ouvert `ops`, `la`, `ici`, `dit`, `son`.
+
+## Service
+
+| Route | Compte | Rôle | Corps ou paramètres |
+| --- | --- | --- | --- |
+| `GET /health` | non | État du service, genres, licences, annonce. `ferme: true` : connexion non sécurisée, l’API est fermée. |  |
+| `GET /openapi.json` | non | Cette description, au format OpenAPI 3.1. |  |
+
+## Comptes
+
+| Route | Compte | Rôle | Corps ou paramètres |
+| --- | --- | --- | --- |
+| `POST /auth/signup` | non | Crée un compte. Renvoie un jeton et six codes de secours, montrés une seule fois. | `handle`, `name`, `pass` (10 caractères au moins), `age: true` (15 ans ou plus) |
+| `POST /auth/login` | non | Connexion. Renvoie un jeton. | `handle`, `pass` |
+| `POST /auth/recover` | non | Nouveau mot de passe avec un code de secours. Déconnecte tous les appareils. | `handle`, `code`, `pass` |
+| `POST /auth/logout` | oui | Révoque le jeton utilisé. |  |
+
+## Mon compte
+
+| Route | Compte | Rôle | Corps ou paramètres |
+| --- | --- | --- | --- |
+| `GET /me` | oui | Mon profil, mes compteurs, ma formule et mes droits. |  |
+| `PATCH /me` | oui | Modifie mon profil ou mes préférences de visibilité. | `name`, `bio`, `links[]`, `avatar`, `cover` (identifiants de fichiers), `prefs { msg, stats, notifs, recherche, listes }` |
+| `POST /me/pass` | oui | Change le mot de passe et déconnecte les autres appareils. | `old`, `pass` |
+| `POST /me/codes` | oui | Six nouveaux codes de secours. | `pass` |
+| `GET /me/sessions` | oui | Appareils connectés. |  |
+| `DELETE /me/sessions/:id` | oui | Déconnecte un appareil. |  |
+| `GET /me/export` | oui | Toutes mes données, en JSON. |  |
+| `GET /me/stats` | oui | Mes statistiques sur 30 jours. |  |
+| `GET /me/stats/detail` | oui | Mes statistiques sur un an, morceau par morceau. Droit `stats`. |  |
+| `POST /me/epingle` | oui | Épingle un de mes morceaux en haut de mon profil. Droit `epingle`. | `post` (ou `null` pour retirer) |
+| `DELETE /me` | oui | Supprime le compte, ses contenus et ses fichiers, et arrête l’abonnement. | `pass` |
+
+## Fichiers
+
+| Route | Compte | Rôle | Corps ou paramètres |
+| --- | --- | --- | --- |
+| `POST /files` | oui | Envoie un fichier, en corps brut. Le type réel est lu dans son contenu ; une archive est contrôlée. | `?kind=audio\|image\|video\|fichier` |
+| `GET /files/:id` | non | Lit un fichier. S’il n’est pas public, il faut le lien signé reçu dans une réponse (`e`, `s`). Lecture partielle acceptée. |  |
+
+## Profils
+
+| Route | Compte | Rôle | Corps ou paramètres |
+| --- | --- | --- | --- |
+| `GET /users` | non | Cherche des artistes, ou en propose. | `?q=` |
+| `GET /users/:h` | non | Profil public. |  |
+| `GET /users/:h/:k` | non | Liste `abonnes` ou `suivis`, si la personne la laisse visible. |  |
+| `POST /users/:h/follow` | oui | Suit, ou ne suit plus. | `on` |
+| `POST /users/:h/block` | oui | Bloque, ou débloque. | `on` |
+
+## Publications
+
+| Route | Compte | Rôle | Corps ou paramètres |
+| --- | --- | --- | --- |
+| `GET /feed` | non | Fil. | `?mode=nouveautes\|tendances\|populaires\|suivis\|pour-toi\|gardes`, `q`, `genre`, `tag`, `kind`, `groupe`, `par`, `n`, `de` |
+| `POST /posts` | oui | Publie un morceau, un extrait, une vidéo, un projet ou un texte. | `kind`, `title`, `body`, `audio`, `video`, `cover`, `file`, `genre`, `tags`, `vis` (`public`, `abonnes`, `lien`, `prive`), `licence`, `credits`, `dl`, `group`, `challenge`, `remix`, `rights: true` |
+| `GET /posts/:id` | non | Une publication. |  |
+| `PATCH /posts/:id` | oui | Modifie ma publication. | `title`, `body`, `genre`, `tags`, `vis`, `licence`, `credits`, `dl` |
+| `DELETE /posts/:id` | oui | Supprime ma publication et ses fichiers. |  |
+| `POST /posts/:id/like` | oui | Aime, ou retire. | `on` |
+| `POST /posts/:id/save` | oui | Garde, ou retire. | `on` |
+| `POST /posts/:id/play` | non | Compte une écoute, une fois par personne et par jour. |  |
+| `GET /posts/:id/comments` | non | Commentaires. |  |
+| `POST /posts/:id/comments` | oui | Commente, ou répond. | `body`, `at` (seconde du morceau), `parent` |
+| `DELETE /comments/:id` | oui | Supprime mon commentaire, ou un commentaire sous ma publication. |  |
+
+## Playlists
+
+| Route | Compte | Rôle | Corps ou paramètres |
+| --- | --- | --- | --- |
+| `GET /playlists` | non | Playlists publiques, ou d’une personne. | `?par=` |
+| `POST /playlists` | oui | Crée une playlist. | `title`, `open` |
+| `GET /playlists/:id` | non | Une playlist et ses morceaux. |  |
+| `PATCH /playlists/:id` | oui | Modifie ma playlist. | `title`, `open`, `add`, `remove`, `order[]` |
+| `DELETE /playlists/:id` | oui | Supprime ma playlist. |  |
+
+## Messages
+
+| Route | Compte | Rôle | Corps ou paramètres |
+| --- | --- | --- | --- |
+| `GET /convos` | oui | Mes conversations. |  |
+| `POST /convos` | oui | Ouvre une conversation. | `to[]`, `title`, `body`, `post`, `project` |
+| `GET /convos/:id` | oui | Messages, 50 par page. | `?avant=` |
+| `POST /convos/:id` | oui | Écrit. | `body`, `post`, `project` |
+| `POST /convos/:id/read` | oui | Marque comme lu. |  |
+| `DELETE /convos/:id` | oui | Quitte la conversation. |  |
+
+## Notifications
+
+| Route | Compte | Rôle | Corps ou paramètres |
+| --- | --- | --- | --- |
+| `GET /notifs` | oui | Mes notifications. |  |
+| `POST /notifs/read` | oui | Tout marquer comme lu. |  |
+
+## Groupes
+
+| Route | Compte | Rôle | Corps ou paramètres |
+| --- | --- | --- | --- |
+| `GET /groups` | non | Communautés. | `?mes=1` |
+| `POST /groups` | oui | Crée une communauté. | `name`, `about`, `color` |
+| `GET /groups/:id` | non | Une communauté. |  |
+| `POST /groups/:id/join` | oui | Rejoint, ou quitte. | `on` |
+| `DELETE /groups/:id` | oui | Supprime ma communauté. |  |
+
+## Défis
+
+| Route | Compte | Rôle | Corps ou paramètres |
+| --- | --- | --- | --- |
+| `GET /challenges` | non | Défis en cours, puis terminés. |  |
+| `POST /challenges` | oui | Crée un défi : l’équipe, ou la personne qui gère une communauté. | `title`, `about`, `rules`, `kind` (`defi`, `concours`), `starts`, `ends`, `file`, `group` |
+| `PATCH /challenges/:id` | oui | Modifie un défi. Les dates d’un défi terminé ne bougent plus. | `title`, `about`, `rules`, `starts`, `ends` |
+| `DELETE /challenges/:id` | oui | Supprime un défi. Les morceaux restent. |  |
+| `GET /challenges/:id` | non | Un défi, ses participations, et ses résultats une fois terminé. |  |
+| `POST /challenges/:id/vote` | oui | Vote pour une participation, une voix par personne. | `post` |
+
+## Projets en ligne
+
+| Route | Compte | Rôle | Corps ou paramètres |
+| --- | --- | --- | --- |
+| `GET /projects` | oui | Mes projets partagés. |  |
+| `POST /projects` | oui | Met un projet en ligne. Nombre selon la formule, droit `projets`. | `doc` |
+| `GET /projects/:id` | oui | Le projet, ses membres et ses sons. |  |
+| `DELETE /projects/:id` | oui | Arrête le partage, ou quitte le projet. |  |
+| `POST /projects/:id/members` | oui | Invite, ou change les droits. | `handle`, `role` (`editeur`, `lecteur`) |
+| `DELETE /projects/:id/members/:h` | oui | Retire quelqu’un. |  |
+| `POST /projects/:id/ops` | oui | Applique des modifications. En direct, elles passent par le WebSocket. | `ops[]` |
+| `PUT /projects/:id/samples/:sid` | oui | Relie un son envoyé au projet. | `file` |
+| `GET /projects/:id/versions` | oui | Versions gardées. Nombre selon la formule, droit `versions`. |  |
+| `POST /projects/:id/restore` | oui | Revient à une version. | `t` |
+
+## Partage
+
+| Route | Compte | Rôle | Corps ou paramètres |
+| --- | --- | --- | --- |
+| `GET /offers` | non | Sons, presets, projets et services proposés. | `?kind=`, `licence`, `par`, `q`, `tri=top` |
+| `POST /offers` | oui | Propose un contenu gratuit ou un service sur demande. | `kind`, `title`, `about`, `licence`, `file`, `demo`, `cover`, `tags`, `rights: true` |
+| `GET /offers/:id` | non | Une offre et ses avis. |  |
+| `POST /offers/:id/get` | oui | Lien de téléchargement. |  |
+| `POST /offers/:id/review` | oui | Donne un avis après téléchargement. | `stars` (1 à 5), `body` |
+| `DELETE /offers/:id` | oui | Supprime mon offre. |  |
+
+## Premium
+
+| Route | Compte | Rôle | Corps ou paramètres |
+| --- | --- | --- | --- |
+| `GET /formules` | non | Formules, droits et vendeur. `ouvert: false` : rien à montrer. |  |
+| `GET /abo` | oui | Ma formule, mes droits, mon usage, mes paiements et mon historique. |  |
+| `POST /abo/devis` | oui | Prix exact avec un code, avant tout paiement. | `formule`, `code` |
+| `POST /abo/payer` | oui | Ouvre le paiement chez Stripe et renvoie son adresse, ou active un essai sans carte. | `formule`, `code`, `accord: true`, `langue` |
+| `POST /abo/changer` | oui | Change de formule, au prorata. | `formule` |
+| `POST /abo/resilier` | oui | Résilie à la fin de la période payée. |  |
+| `POST /abo/reprendre` | oui | Annule une résiliation avant la fin. |  |
+| `POST /abo/retracter` | oui | Dans les 14 jours : arrêt immédiat et remboursement complet. | `confirme: true` |
+| `POST /abo/carte` | oui | Adresse de l’espace Stripe : carte et factures. |  |
+| `POST /stripe` | non | Messages de Stripe. Refusés sans signature valable de moins de 5 minutes. |  |
+
+## Modération
+
+| Route | Compte | Rôle | Corps ou paramètres |
+| --- | --- | --- | --- |
+| `POST /reports` | oui | Signale un contenu. | `kind`, `target`, `reason` |
+| `GET /mod/reports` | oui | Signalements. Permission `signalements`. | `?etat=ouvert\|traite\|rejete` |
+| `POST /mod/reports/:id` | oui | Traite un signalement. | `action` (`cacher`, `montrer`, `supprimer`, `suspendre`, `rejeter`), `note` |
+
+## Administration
+
+| Route | Compte | Rôle | Corps ou paramètres |
+| --- | --- | --- | --- |
+| `GET /admin/formules` | oui | Formules, avec leurs abonnés. |  |
+| `POST /admin/formules` | oui | Crée une formule. | `nom`, `en`, `descr`, `descr_en`, `prix` (centimes), `periode` (`mois`, `an`), `rang`, `actif`, `droits {}` |
+| `PATCH /admin/formules/:id` | oui | Modifie une formule. Les abonnés en place gardent leur prix. |  |
+| `DELETE /admin/formules/:id` | oui | Supprime une formule jamais utilisée. |  |
+| `GET /admin/promos` | oui | Codes promo. |  |
+| `POST /admin/promos` | oui | Crée un code. | `code`, `nom`, `type` (`pct`, `fixe`, `mois`, `essai`), `valeur`, `duree` (mois, 0 : toujours), `formule`, `debut`, `fin`, `max`, `par`, `cond` (`tous`, `nouveaux`, `liste`), `liste[]`, `actif`, `note` |
+| `PATCH /admin/promos/:id` | oui | Modifie un code. |  |
+| `DELETE /admin/promos/:id` | oui | Supprime un code. |  |
+| `GET /admin/paiements` | oui | Paiements reçus, échoués et remboursés. | `?de=` |
+| `GET /admin/abos` | oui | Abonnements. | `?etat=actifs\|renouvellements\|resilies\|tous` |
+| `GET /admin/ventes` | oui | Chiffres de vente sur 12 mois. |  |
+| `POST /admin/users/:h/premium` | oui | Offre, retire, suspend ou réactive Premium. | `formule`, `jours` (0 : sans fin), `retirer`, `coupe`, `note` |
+| `GET /admin/vente` | oui | Ce qu’il manque pour ouvrir les ventes. |  |
+| `POST /admin/vente` | oui | Vendeur, ouverture et fermeture des ventes. | `vendeur { nom, adresse, contact, siret, mediateur }`, `voulue` |
+| `GET /admin/etat` | oui | État du service, disque, fichiers, sauvegarde, activité. |  |
+| `GET /admin/erreurs` | oui | Erreurs du serveur. Administrateur. |  |
+| `DELETE /admin/erreurs` | oui | Vide la liste des erreurs. |  |
+| `POST /admin/sauvegarde` | oui | Copie la base tout de suite. |  |
+| `GET /admin/reglages` | oui | Réglages de la communauté. |  |
+| `POST /admin/reglages` | oui | Ouvre ou ferme inscriptions et publications, écrit une annonce. | `inscriptions`, `publications`, `annonce`, `annonce_en` |
+| `GET /admin/users` | oui | Membres. Permission `comptes`. | `?q=`, `filtre=tous\|equipe\|suspendus\|premium`, `de` |
+| `GET /admin/users/:h` | oui | Un compte. Abonnement et paiements visibles par l’administrateur seul. |  |
+| `POST /admin/users/:h` | oui | Suspend, réactive, ou change le rôle et les permissions. | `banned`, `note`, `role`, `perms[]` |
+| `GET /admin/posts` | oui | Publications. Permission `publications`. | `?q=`, `filtre=cachees`, `de` |
+| `POST /admin/posts/:id` | oui | Cache, remontre ou supprime. | `action`, `note` |
+| `GET /admin/journal` | oui | Journal des décisions. | `?de=` |

@@ -32,10 +32,26 @@ create table offer_gets(offer integer not null references offers(id) on delete c
 create table reviews(offer integer not null references offers(id) on delete cascade, user integer not null references users(id) on delete cascade, stars integer not null, body text not null default '', t integer not null, primary key(offer, user));
 create table reports(id integer primary key, user integer not null references users(id) on delete cascade, kind text not null, target text not null, reason text not null, created integer not null, state text not null default 'ouvert', by integer, note text not null default '');
 create table journal(id integer primary key, by integer, what text not null, target text not null, note text not null default '', t integer not null);
+`, `
+alter table users add column perms text not null default '[]';
+alter table users add column pin integer references posts(id) on delete set null;
+update users set perms='["signalements","publications","comptes","defis"]' where role='moderateur';
+create table reglages(k text primary key, v text not null);
+create table erreurs(id integer primary key, t integer not null, route text not null, msg text not null);
+create table formules(id text primary key, nom text not null, en text not null, descr text not null default '', descr_en text not null default '', prix integer not null default 0, devise text not null default 'eur', periode text not null default '', rang integer not null default 0, actif integer not null default 1, droits text not null default '{}', stripe text, stripe_clef text);
+create table tarifs(stripe text primary key, formule text not null);
+create table promos(id integer primary key, code text not null unique collate nocase, nom text not null, type text not null, valeur integer not null, duree integer not null default 1, formule text references formules(id) on delete set null, debut integer, fin integer, max integer not null default 0, par integer not null default 1, cond text not null default 'tous', liste text not null default '[]', actif integer not null default 1, note text not null default '', stripe text, stripe_clef text, created integer not null);
+create table promo_prises(id integer primary key, promo integer not null references promos(id) on delete cascade, user integer references users(id) on delete set null, t integer not null, etat text not null, session text);
+create index prises on promo_prises(promo, user);
+create table abos(id integer primary key, user integer references users(id) on delete set null, formule text not null, etat text not null, source text not null, debut integer not null, fin integer, auto integer not null default 0, coupe integer not null default 0, client text, stripe text unique, prix integer not null default 0, devise text not null default 'eur', promo integer, retracte integer, rappel integer not null default 0, note text not null default '', created integer not null, updated integer not null);
+create index abos_user on abos(user, etat);
+create table paiements(id integer primary key, user integer references users(id) on delete set null, abo integer, formule text not null, montant integer not null, devise text not null, etat text not null, rembourse integer not null default 0, stripe text unique, intention text, facture text, created integer not null);
+create index paiements_user on paiements(user); create index paiements_intention on paiements(intention);
+create table evenements(id text primary key, type text not null, t integer not null);
 `];
 export function open(dir) {
   fs.mkdirSync(path.join(dir, 'fichiers'), { recursive: true }); const d = new DatabaseSync(path.join(dir, 'newlabs.db')); d.exec('pragma journal_mode=wal; pragma foreign_keys=on; pragma busy_timeout=4000; pragma synchronous=normal');
-  let v = d.prepare('pragma user_version').get().user_version; for (; v < M.length; v++) { d.exec('begin'); try { d.exec(M[v]); d.exec(`pragma user_version=${v + 1}`); d.exec('commit'); } catch (e) { d.exec('rollback'); throw e; } }
+  let v = d.prepare('pragma user_version').get().user_version; if (v > M.length) { d.close(); throw new Error('Cette base vient d’une version plus récente de NewLabs. Mets le programme à jour, ou restaure une sauvegarde plus ancienne.'); } for (; v < M.length; v++) { d.exec('begin'); try { d.exec(M[v]); d.exec(`pragma user_version=${v + 1}`); d.exec('commit'); } catch (e) { d.exec('rollback'); throw e; } }
   const cache = new Map(), q = s => { let x = cache.get(s); if (!x) cache.set(s, (x = d.prepare(s))); return x; };
   return { raw: d, one: (s, ...a) => q(s).get(...a), all: (s, ...a) => q(s).all(...a), run: (s, ...a) => q(s).run(...a), tx: f => { d.exec('begin immediate'); try { const r = f(); d.exec('commit'); return r; } catch (e) { d.exec('rollback'); throw e; } }, close: () => { cache.clear(); d.close(); } };
 }

@@ -1,4 +1,4 @@
-{ "name": "@newlabs/server", "private": true, "version": "2.1.0", "type": "module", "main": "src/main.mjs",
+{ "name": "@newlabs/server", "private": true, "version": "3.0.0", "type": "module", "main": "src/main.mjs",
   "engines": { "node": ">=22.13" },
   "scripts": { "start": "node src/main.mjs", "test": "node --test test/*.test.mjs" },
   "dependencies": { "ws": "^8.18.0" } }
