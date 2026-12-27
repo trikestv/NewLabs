@@ -90,10 +90,11 @@ Texte de la licence MIT, valable pour ces deux modèles, avec leurs mentions : �
 | Inter, JetBrains Mono | polices | SIL OFL 1.1 |
 | Tauri 2, tauri-plugin-dialog | application Windows | MIT ou Apache-2.0 |
 | wasapi, libloading, base64, serde | carte son, plugins et réglages dans l'application Windows | MIT, ISC ou Apache-2.0 |
-| vst3 (coupler-rs), en-têtes VST 3 de Steinberg | plugins VST3 dans l'application Windows | MIT |
+| vst3 (coupler-rs), en-têtes VST 3 de Steinberg | plugins VST3 dans l'application Windows, plugin NewLabs | MIT |
 | androidx.webkit | application Android | Apache-2.0 |
 | percent-encoding | noms de fichiers | MIT ou Apache-2.0 |
-| Microsoft WebView2Loader | application Windows | licence du SDK Microsoft WebView2 |
+| wry, windows-rs, raw-window-handle | fenêtre du plugin VST3 | MIT ou Apache-2.0 |
+| Microsoft WebView2Loader | application et plugin Windows | licence du SDK Microsoft WebView2 |
 
 VST est une marque déposée de Steinberg Media Technologies GmbH, enregistrée en Europe et dans d'autres pays.
 

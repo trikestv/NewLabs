@@ -30,9 +30,9 @@ export class AudioHost {
   pcm = new Map<string, Pcm>(); private nums = new Map<string, number>(); private loaded = new Set<string>(); private free = 1; private sync: Syncer | null = null; private proj: Project | null = null; private monId = -1;
   meter: Meter = nullMeter; onMeter = new Set<(m: Meter) => void>(); onRec: ((c: RecChunk) => void) | null = null; private recEnd: (() => void) | null = null; private asks = new Map<number, (v: any) => void>(); private askId = 0; private starting: Promise<void> | null = null;
   stream: MediaStream | null = null; private src: MediaStreamAudioSourceNode | null = null; inputCh = 1; inputInfo: MediaTrackSettings | null = null;
-  get sr() { return this.nat?.infos.sr ?? this.ctx?.sampleRate ?? 48000; }
+  get sr() { return this.nat?.infos.sr ?? this.ctx?.sampleRate ?? this.srDehors; }
   num = (id: string) => { let n = this.nums.get(id); if (n === undefined) { n = this.free++; this.nums.set(id, n); } return n; };
-  start() { return (this.starting ??= this.boot().catch(e => { this.starting = null; throw e; })).then(async () => { if (this.ctx && this.ctx.state !== 'running') await this.ctx.resume().catch(() => {}); }); }
+  start(): Promise<void> { if (this.dehors) return Promise.resolve(); return (this.starting ??= this.boot().catch(e => { this.starting = null; throw e; })).then(async () => { if (this.ctx && this.ctx.state !== 'running') await this.ctx.resume().catch(() => {}); }); }
   /** Change de moteur ou de carte son : tout repart, et le projet est renvoyé en entier. */
   async rebranche() { await this.starting?.catch(() => {}); const p = this.proj ?? this.sync?.prev ?? null, b = this.meter.b, on = this.mode !== 'off'; this.closeInput(); await this.nat?.ferme(); this.nat = null; this.node?.disconnect(); this.sp?.disconnect(); this.node = this.sp = this.core = null; await this.ctx?.close().catch(() => {}); this.ctx = null; this.mode = 'off'; this.sync = null; this.starting = null; this.loaded.clear(); this.bnum.clear(); this.bids = 0; this.pushing.clear(); this.meter = nullMeter; this.proj = p; if (on) { await this.start(); this.send(['seek', b]); } }
   private async boot() {
@@ -47,15 +47,20 @@ export class AudioHost {
   }
   /** Plugins ouverts, tenus par `plugins.ts` : le numéro d'un plugin en direct, et de quoi en ouvrir une copie pour un export. */
   vst: (k: string) => number = () => 0; vstCopie: ((p: Project, sr: number) => Promise<{ num: (k: string) => number; fin: () => void }>) | null = null; onPret: (() => void) | null = null;
-  plugins() { this.sync?.plugins(); } place(tid: number, uid: string) { return this.sync?.place(tid, uid) ?? -1; }
+  plugins() { this.sync?.plugins(); } place(tid: number, uid: string) { if (this.dehors) return this.proj?.tracks.find(t => t.id === tid)?.fx.findIndex(f => f.uid === uid) ?? -1; return this.sync?.place(tid, uid) ?? -1; }
   private pret() { this.onPret?.(); this.sync = new Syncer(this.send, FX, INST, this.num, false, this.bank, k => (this.nat ? this.vst(k) : 0)); if (this.proj) { const p = this.proj; this.proj = null; this.apply(p); } }
   private recv(d: any) { if (d.t === 'm') { this.meter = parseStats(d); this.onMeter.forEach(f => f(this.meter)); } else if (d.t === 'rec') this.onRec?.(d); else if (d.t === 'recend') { this.recEnd?.(); this.recEnd = null; } else if (d.t === 'ans') { this.asks.get(d.id)?.(d.v); this.asks.delete(d.id); } else if (d.t === 'perdu') this.onPanne?.(d.m, false); else if (d.t === 'microperdu') { this.micOuvert = false; this.onPanne?.(d.m, true); } }
-  send = (a: any[]) => { if (this.nat) this.nat.envoie(a); else if (this.node) this.node.port.postMessage(a); else if (this.core) { if (a[0] === '@stoprec') { this.core.flush((d: any) => this.recv(d)); this.core.cmd(['@rec', 0]); this.recv({ t: 'recend' }); } else this.core.cmd(a); } };
+  /** Dans le plugin, le son est ailleurs : le projet part par là, et le moteur de la page ne démarre jamais. */
+  dehors: ((p: Project) => void) | null = null;
+  srDehors = 48000;
+  /** Des mesures venues d'un autre moteur que celui de la page. */
+  mesure(m: Partial<Meter>) { this.meter = { ...this.meter, ...m }; this.onMeter.forEach(f => f(this.meter)); }
+  send = (a: any[]) => { if (this.dehors) return; if (this.nat) this.nat.envoie(a); else if (this.node) this.node.port.postMessage(a); else if (this.core) { if (a[0] === '@stoprec') { this.core.flush((d: any) => this.recv(d)); this.core.cmd(['@rec', 0]); this.recv({ t: 'recend' }); } else this.core.cmd(a); } };
   ask(a: any[]): Promise<any> { if (this.core) return Promise.resolve(this.core.cmd(a)); if (!this.node && !this.nat) return Promise.resolve(0); const id = ++this.askId; return new Promise(r => { this.asks.set(id, r); this.send(['@ask', id, a]); setTimeout(() => { if (this.asks.delete(id)) r(0); }, 1500); }); }
   addPcm(id: string, p: Pcm) { this.pcm.set(id, p); }
   private ensure(p: Project) { for (const id of usedSamples(p)) this.load(id); }
   load(id: string) { const s = this.pcm.get(id); if (!s || this.loaded.has(id) || this.mode === 'off') return; this.loaded.add(id); this.send(['@smp', this.num(id), s.sr, s.ch]); }
-  apply(p: Project) { if (this.proj === p && this.sync?.prev === p) return; this.proj = p; if (!this.sync) { for (const n of banksOf(p)) void loadBank(n); return; } this.ensure(p); this.sync.apply(p, this.monId, this.monId); }
+  apply(p: Project) { if (this.dehors) { this.proj = p; this.dehors(p); return; } if (this.proj === p && this.sync?.prev === p) return; this.proj = p; if (!this.sync) { for (const n of banksOf(p)) void loadBank(n); return; } this.ensure(p); this.sync.apply(p, this.monId, this.monId); }
   setMonitor(id: number) { const o = this.monId; this.monId = id; if (this.sync && this.proj) this.sync.apply({ ...this.proj }, id, o); }
   private bnum = new Map<string, number>(); private bids = 0; private pushing = new Set<string>();
   /** Numéro de la banque dans le moteur en direct ; déclenche son chargement si elle manque. */

@@ -9,7 +9,7 @@ const V = useV.getState, inv = <R,>(c: string, a?: any): Promise<R> => (window a
 // ── Liste ──
 export async function liste(cherche = false, tout = false) {
   if (!natDispo() || V().cherche) return; if (cherche) useV.setState({ cherche: true, av: [0, 0] }); const t = cherche ? setInterval(() => void inv<[number, number]>('vst_avance').then(av => useV.setState({ av })).catch(() => {}), 250) : 0;
-  try { const l = await inv<Liste>('vst_liste', { cherche, tout }); useV.setState({ ...l, plugins: [...l.plugins].sort((a, b) => a.nom.localeCompare(b.nom)), lu: true }); } catch (e) { A.toast(dit(e), true); } finally { clearInterval(t); useV.setState({ cherche: false }); }
+  try { const l = await inv<Liste>('vst_liste', { cherche, tout }); useV.setState({ ...l, plugins: /* notre propre plugin est fait pour les autres logiciels : ici, tout est déjà là */ l.plugins.filter(p => !(p.nom === 'NewLabs' && p.editeur === 'NewLabs')).sort((a, b) => a.nom.localeCompare(b.nom)), lu: true }); } catch (e) { A.toast(dit(e), true); } finally { clearInterval(t); useV.setState({ cherche: false }); }
 }
 export async function dossier(retire?: string) { try { useV.setState(await inv<Liste>('vst_dossier', { retire: retire ?? null })); if (!retire) await liste(true); } catch (e) { A.toast(dit(e), true); } }
 

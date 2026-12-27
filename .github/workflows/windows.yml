@@ -33,12 +33,20 @@ jobs:
           Copy-Item (Get-ChildItem "$r/bundle/nsis/*.exe")[0] out/NewLabs-Setup.exe
           mkdir portable | Out-Null; Copy-Item "$r/newlabs.exe" portable/NewLabs.exe; Copy-Item LICENSES.md portable/LICENSES.txt
           Compress-Archive portable/* out/NewLabs-portable.zip
+          mkdir vst3 | Out-Null; Copy-Item packages/plugin/target/release/newlabs_plugin.dll vst3/NewLabs.vst3; Copy-Item LICENSES.md vst3/LICENSES.txt; Copy-Item packages/plugin/LISEZMOI.txt vst3/LISEZMOI.txt
+          Compress-Archive vst3/* out/NewLabs-Plugin-VST3.zip
       # Installe le vrai setup, lance l'application et s'en sert : démarrage, son, accords, puis séparation avec le vrai modèle.
       - shell: pwsh
         run: cargo build --release --manifest-path packages/natif/essai-vst/Cargo.toml; New-Item -ItemType Directory -Force "$env:CommonProgramFiles/VST3" | Out-Null; Copy-Item packages/natif/essai-vst/target/release/essai_vst.dll "$env:CommonProgramFiles/VST3/Essai.vst3"
       - run: node tools/essai-windows.mjs out/NewLabs-Setup.exe
         env: { ESSAI_VST: '1' }
         timeout-minutes: 20
+      # Le plugin que l'application vient d'installer : tenu ouvert comme dans FL Studio, mis à jour pendant qu'il sert, puis retiré.
+      - shell: pwsh
+        run: |
+          cargo build --release --manifest-path packages/natif/Cargo.toml --example tient
+          node tools/essai-plugin.mjs packages/natif/target/release/examples/tient.exe "$env:CommonProgramFiles/VST3/NewLabs.vst3" "$env:LOCALAPPDATA/NewLabs/newlabs.exe"
+        timeout-minutes: 15
       - uses: actions/upload-artifact@v4
         with: { name: NewLabs-Windows, path: out }
   apk:
@@ -70,6 +78,7 @@ jobs:
           {
             echo "- **NewLabs-Setup.exe** : installateur Windows"
             echo "- **NewLabs-portable.zip** : version Windows sans installation"
+            echo "- **NewLabs-Plugin-VST3.zip** : le plugin pour FL Studio et les autres logiciels VST3. L'application Windows l'installe aussi depuis ses Paramètres."
             [ -z "$apk" ] || echo "- **NewLabs-Android.apk** : $apk"
             echo "- **server.js** : le serveur, pour héberger NewLabs. \`node server.js\` va chercher le reste (NewLabs-Serveur.zip) et lance tout."
             echo

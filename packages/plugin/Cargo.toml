@@ -1,0 +1,29 @@
+[package]
+name = "newlabs-plugin"
+version = "3.4.0"
+edition = "2021"
+license = "MIT"
+description = "NewLabs dans FL Studio et les autres logiciels de musique : le rack d'effets et ses presets, en plugin VST3"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+newlabs-dsp = { path = "../audio-engine/dsp" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+vst3 = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+wry = { version = "0.58", default-features = false }
+raw-window-handle = "0.6"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+
+[profile.test]
+opt-level = 2

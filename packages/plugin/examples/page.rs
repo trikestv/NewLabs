@@ -1,0 +1,13 @@
+//! Le vrai plugin sans logiciel ni fenêtre, pour essayer sa page dans un navigateur (tests/e2e/plugin.spec.ts) : une demande par ligne, une réponse par ligne.
+//! Lignes qui commencent par « ! » : ce que ferait le logiciel. `!auto numéro valeur`, `!garde`, `!charge {…}`, `!joue 0|1`, `!gestes`.
+use newlabs_plugin::{modele::*, pont::*, rack::*}; use std::{io::{BufRead, Write}, sync::{atomic::{AtomicBool, Ordering::Relaxed}, mpsc, Arc, Mutex}, time::Duration};
+#[derive(Default)] struct Note(Mutex<Vec<(u32, f64)>>); impl Hote for Note { fn change(&self, id: u32, v: f64) { self.0.lock().unwrap().push((id, v)); } fn relis(&self, _s: Suite) {} }
+fn main() {
+    let mes = Arc::new(Mesures::default()); let (tx, rx) = mpsc::channel(); let (p, q) = mpsc::sync_channel(64); let a = Arc::new(Partage::new(tx, q, mes.clone())); a.frequence(48000.0); let pont = Pont::new(a.clone()); let joue = Arc::new(AtomicBool::new(false)); let j = joue.clone(); let m2 = mes.clone();
+    // Le son : une note qui retombe et un peu de souffle, tant que la « lecture » est lancée.
+    std::thread::spawn(move || { let mut r = Rack::new(48000.0, rx, p, m2); let mut n = 0usize; let mut g = 1u32; loop { let on = j.load(Relaxed); let x: Vec<f32> = (0..480).map(|i| { if !on { return 0.0; } g ^= g << 13; g ^= g >> 17; g ^= g << 5; let t = (n + i) as f32 / 48000.0; 0.25 * (t * 220.0 * std::f32::consts::TAU).sin() * (1.0 - (t * 2.0).fract()) + g as f32 / u32::MAX as f32 * 0.04 }).collect(); let (mut l, mut d) = (vec![0.0; 480], vec![0.0; 480]); r.ecoute(); r.traite(&x, &x, None, &mut l, &mut d, Temps { bpm: 120.0, beat: n as f64 / 24000.0, joue: on }); if on { n += 480; } std::thread::sleep(Duration::from_millis(10)); } });
+    let h = Note::default(); let mut o = std::io::stdout().lock();
+    for l in std::io::stdin().lock().lines() { let Ok(l) = l else { break }; let r = if let Some(c) = l.strip_prefix('!') { let mut m = c.splitn(2, ' '); let (c, x) = (m.next().unwrap(), m.next().unwrap_or("")); match c {
+            "auto" => { let v: Vec<f64> = x.split(' ').map(|v| v.parse().unwrap()).collect(); let k = rang(v[0] as u32).unwrap(); mes.auto[k].0.store((a.borne(k).unwrap().vers(v[1] as f32) as f32).to_bits(), Relaxed); mes.auto[k].1.store(true, Relaxed); "null".into() }
+            "garde" => pont.garde(), "charge" => pont.charge(x).to_string(), "joue" => { joue.store(x == "1", Relaxed); "null".into() } "gestes" => serde_json::to_string(&std::mem::take(&mut *h.0.lock().unwrap())).unwrap(), _ => "null".into() } } else { serde_json::Value::Array(pont.recoit(&l, &h)).to_string() }; writeln!(o, "{r}").unwrap(); o.flush().unwrap(); }
+}

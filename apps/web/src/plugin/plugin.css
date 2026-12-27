@@ -1,0 +1,8 @@
+/* Fenêtre du plugin : le rack prend toute la hauteur, l'entrée et la sortie restent à droite. */
+html,body,#root{height:100%;margin:0;overflow:hidden}
+.pl{height:100%;display:flex;flex-direction:column;background:var(--pn);user-select:none;-webkit-user-select:none}
+.plh{height:44px;flex:none;display:flex;align-items:center;gap:8px;padding:0 8px 0 12px}
+.plh strong{font-size:14px;font-weight:600}.plh .rail{min-width:0}.plh .grow{flex:1}
+.plt{width:104px;flex:none;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 8px 12px;border-left:1px solid var(--line)}
+.plv{flex:1;min-height:64px;display:flex;gap:16px}.plv>span{display:flex;flex-direction:column;align-items:center;gap:4px}.plv .vu{flex:1}.plv i{font-style:normal;font-size:11px;color:var(--mut)}
+.plc{display:flex;flex-direction:column;gap:12px}.plc label{display:flex;flex-direction:column;gap:4px;font-size:13px}

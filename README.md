@@ -12,6 +12,8 @@ Studio de musique gratuit, en site web, en application Windows et en application
 - **Instruments** : 62 sons et 12 batteries échantillonnés (CC0), un **synthé réglable** (2 oscillateurs sur ondes enregistrées, sub, bruit, filtre, LFO), un **arpégiateur**, sampler, éditeur de notes, clavier MIDI USB.
 - **Moteur audio direct** (application Windows) : relié à la carte son par WASAPI, en partagé ou en exclusif, paquets de 64 à 1024 échantillons, micro suivi à l'échantillon.
 - **Plugins VST3** (application Windows, 64 bits) : effets et instruments, fenêtre du plugin, réglages gardés dans le projet, retard compensé, export compris.
+- **NewLabs dans FL Studio** (Windows, 64 bits) : un plugin VST3 avec les mêmes effets, tes presets et les effets de tes pistes NewLabs. Entrée sidechain, tous les réglages automatisables. L'application l'installe depuis ses Paramètres ; il marche aussi dans les autres logiciels VST3.
+- **Presets partagés** entre le site, l'application et le plugin : par un fichier de l'ordinateur, et par le compte quand le serveur est en ligne.
 - **90 effets**, dont [12 inventions NewLabs](INVENTIONS.md), 159 presets modifiables, correction de justesse, réduction de bruit, sidechain, bus et envois.
 - **Assistant** (touche `I`) : demandes en langage courant (« baisse la voix de 3 dB, ajoute de la réverbe »), analyse mesurée du mix et de la voix avec corrections en un clic. Un modèle de langage de ton choix (Ollama, LM Studio ou un service compatible, essayé avec Qwen3 4B) peut l'aider sur les phrases libres.
 - **Compositeur** : accords, mélodie, basse et batterie écrits par trois réseaux entraînés pour NewLabs, 21 styles, suite d'un clip existant, notes modifiables.
@@ -35,6 +37,7 @@ Le détail des 50 domaines travaillés, avec ce qui manque, est dans [AMELIORATI
 - **Google Play et application iPhone** : l'APK est joint aux releases, hors du magasin. Sur iPhone, le site s'installe sur l'écran d'accueil ; une application y demanderait un compte développeur Apple payant sans rien ajouter.
 - **Pilotes ASIO** : leur kit de développement est sous GPLv3, ce qui changerait la licence de l'exe. Le mode exclusif de WASAPI réserve déjà la carte et accepte des paquets de 128 échantillons.
 - **Plugins** : pas d'automation de leurs réglages, pas de VST2 (format abandonné, sans licence libre). L'hôte est essayé avec nos deux plugins d'essai, pas encore avec ceux du commerce.
+- **Plugin FL Studio** : essayé sur un vrai Windows dans notre propre hôte, pas encore dans FL Studio lui-même. Il porte les effets et les presets, pas les instruments de NewLabs.
 - Les sons de la banque et les effets sont contrôlés par mesure et par un modèle d'écoute, pas un par un à l'oreille.
 
 ## Installer et lancer
@@ -102,6 +105,7 @@ Depuis Linux : installe `mingw-w64` et `nsis`, puis `sh apps/desktop/build-linux
 | `packages/ui` | boutons rotatifs, faders, menus |
 | `apps/web` | site et studio (React, Zustand) |
 | `packages/natif` | le même moteur hors du navigateur : carte son Windows, micro, plugins VST3 |
+| `packages/plugin` | le plugin VST3 pour FL Studio et les autres logiciels |
 | `apps/desktop` | application Windows (Tauri 2) |
 | `apps/android` | application Android (une fenêtre sur le site) |
 
@@ -147,6 +151,14 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 - `vst.rs` : une moitié du plugin vit sur le fil principal, l'autre sur le fil audio. La recherche lit chaque plugin dans un programme à part (`NewLabs.exe --lis-plugin`) : s'il plante, NewLabs continue. Côté page : `plugins.ts` et `Plugins.tsx`.
 - `essai-vst` : deux plugins minuscules pour les essais. `cargo run --release --example carte` essaie une carte son, `--example plugins <dossier>` essaie tous les plugins d'un dossier.
 - Une carte son d'essai, sans matériel : `NEWLABS_ESSAI_SON=1`.
+
+## Plugin pour FL Studio
+
+- `packages/plugin` : `rack.rs` (le son, par paquets de 128 comme l'application, donc le même résultat), `modele.rs` (l'état, les numéros de réglages vus par le logiciel : ne jamais les changer, les projets les enregistrent), `pont.rs` (messages avec la page), `vst.rs`, `fenetre.rs` (WebView2).
+- La page est `apps/web/plugin.html` et `src/plugin` : les cartes d'effets du studio, reliées au plugin au lieu du moteur de la page (`host.dehors`). `npm run build:vst3` la compile, puis la range dans le plugin.
+- Presets : `commun.ts` réunit deux copies sans rien perdre (dates et suppressions), `partage.ts` les fait circuler. Fichier commun : `%APPDATA%\NewLabs\presets.json`. Compte : route `/me/presets`.
+- L'application contient le plugin et le copie dans `C:\Program Files\Common Files\VST3` (`apps/desktop/src-tauri/src/plugin.rs`), avec l'accord de Windows. Un logiciel ouvert ne gêne pas la mise à jour.
+- Essais : `cargo test` dans `packages/plugin`, `tests/e2e/plugin.spec.ts` (la page reliée au vrai plugin), `tools/essai-plugin.mjs` (sur un vrai Windows, tenu ouvert par notre hôte).
 
 ## Outils IA
 
