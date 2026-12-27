@@ -1,6 +1,6 @@
 // Pas de console en version finale sous Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-mod sounds;
+mod son; mod sounds; mod vst;
 use std::{fs::File, io::Write, path::PathBuf, sync::Mutex};
 use tauri::{ipc::{InvokeBody, Request, Response}, AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
@@ -91,6 +91,7 @@ fn open_web(url: String) -> Result<(), String> {
 }
 
 fn main() {
+    if vst::a_part() { return; }
     let mut ctx = tauri::generate_context!();
     // Essai automatique sur GitHub (tools/essai-windows.mjs) : ouvre le port de contrôle de WebView2, sur cette machine seulement.
     if let Some(port) = std::env::var("NEWLABS_ESSAI_PORT").ok().and_then(|p| p.parse::<u16>().ok()) {
@@ -98,9 +99,10 @@ fn main() {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(Saving::default())
+        .manage(Saving::default()).manage(son::Son::default()).manage(vst::Vst::default())
         .setup(|_app| { #[cfg(windows)] if let Some(w) = _app.get_webview_window("main") { big_icon(&w); } Ok(()) })
-        .invoke_handler(tauri::generate_handler![save_file, save_open, save_chunk, save_close, sound_folders, add_sound_folders, remove_sound_folder, scan_sound_folder, read_sound, open_web])
-        .run(ctx)
-        .expect("NewLabs n'a pas pu démarrer");
+        .invoke_handler(tauri::generate_handler![save_file, save_open, save_chunk, save_close, sound_folders, add_sound_folders, remove_sound_folder, scan_sound_folder, read_sound, open_web, son::moteur_appareils, son::moteur_ouvre, son::moteur, son::moteur_micro, son::moteur_ferme, son::moteur_rendu, son::moteur_avance, vst::vst_liste, vst::vst_avance, vst::vst_dossier, vst::vst_charge, vst::vst_libere, vst::vst_reglages, vst::vst_regle, vst::vst_etat, vst::vst_changes, vst::vst_fenetre])
+        .build(ctx)
+        .expect("NewLabs n'a pas pu démarrer")
+        .run(|app, ev| if let tauri::RunEvent::Exit = ev { vst::fin(app); });
 }

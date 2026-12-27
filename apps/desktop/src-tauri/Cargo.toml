@@ -1,6 +1,6 @@
 [package]
 name = "newlabs"
-version = "3.0.0"
+version = "3.1.0"
 edition = "2021"
 license = "MIT"
 description = "NewLabs, studio de musique gratuit"
@@ -12,9 +12,19 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 percent-encoding = "2"
+serde_json = "1"
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+newlabs-natif = { path = "../../../packages/natif" }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }
+
+# L'interface vise la petite taille, le moteur audio la vitesse.
+[profile.release.package.newlabs-dsp]
+opt-level = 3
+[profile.release.package.newlabs-natif]
+opt-level = 3
 
 [profile.release]
 opt-level = "s"
