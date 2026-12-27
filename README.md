@@ -115,6 +115,7 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 - `Panels.tsx`, `Editors.tsx` : panneau du bas. `Dialogs.tsx` : fenêtres Effets, Sons, Nouvelle piste, Raccourcis, Export.
 - `Roll.tsx` : éditeur de notes commun aux instruments et à la batterie. Une note de batterie dont la longueur compte porte `h: 1`, les autres sonnent en entier.
 - `folders.tsx` : dossiers de sons de l'ordinateur (application Windows). Les commandes sont dans `apps/desktop/src-tauri/src/sounds.rs`, qui refuse tout fichier hors des dossiers choisis.
+- `MesSons.tsx`, `noms.ts`, `Dossiers.tsx` : les sons de l'utilisateur (dossiers et imports) dans les pistes Sampler, Instrument virtuel et Boîte à rythmes. Le début répété des noms est retiré à l'affichage, le type vient du nom et du dossier, et la note est mesurée (`analysis.rs`, `note`) pour que le son tombe juste au clavier.
 - `tools/logo/build_logo.py` : refait le logo et les icônes à partir de `tools/logo/newlabs.webp`.
 - `presets.ts` : 159 presets de chaîne et réglages prêts de chaque effet. Leur volume a été égalisé : si tu en ajoutes un, compare-le au son sans effets.
 - `Viz.tsx` : visuel animé de chaque effet, dessiné avec les formules du moteur (`dsp/src/fx.rs`). Si une formule change là-bas, change-la aussi ici. Rien ne s'anime à l'arrêt ni si le système demande moins de mouvement.
