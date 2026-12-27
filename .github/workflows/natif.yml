@@ -13,3 +13,8 @@ jobs:
       - uses: LABSN/sound-ci-helpers@v1
       - run: cargo test --release --manifest-path packages/natif/Cargo.toml
       - run: cargo run --release --manifest-path packages/natif/Cargo.toml --example carte
+      # Nos deux plugins d'essai : lecture dans un programme à part, son, réglages, état, fenêtre.
+      - shell: bash
+        run: |
+          mkdir -p plugins; cargo build --release --manifest-path packages/natif/essai-vst/Cargo.toml; cp packages/natif/essai-vst/target/release/essai_vst.dll plugins/Essai.vst3
+          cargo run --release --manifest-path packages/natif/Cargo.toml --example plugins plugins
