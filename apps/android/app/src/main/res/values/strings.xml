@@ -8,4 +8,7 @@
     <string name="telechargement">Téléchargement en cours : %1$s</string>
     <string name="choisir">Choisir un fichier</string>
     <string name="aucune_app">Aucune application ne peut ouvrir ce lien.</string>
+    <string name="vieux">Une mise à jour est nécessaire</string>
+    <string name="vieux_texte">Le moteur de pages d’Android (WebView) est trop ancien pour NewLabs. Mets-le à jour, puis reviens ici. Tes projets ne bougent pas.</string>
+    <string name="mettre_a_jour">Mettre à jour</string>
 </resources>

@@ -8,6 +8,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
@@ -77,6 +78,7 @@ public class MainActivity extends Activity {
         racine.setOnApplyWindowInsetsListener((v, i) -> { marges(v, i); return i; });
         setContentView(racine);
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::retour);
+        if (vieux()) return;
         ouvrir(etat);
         plein(getResources().getConfiguration());
     }
@@ -137,10 +139,21 @@ public class MainActivity extends Activity {
     // ── Panne de réseau ──
     private void echec() {
         rate = true; web.setVisibility(View.INVISIBLE); if (panne != null) return;
+        panne = message(R.string.hors_ligne, R.string.hors_ligne_texte, R.string.reessayer, () -> { rate = false; web.reload(); });
+    }
+
+    private View message(int titre, int texte, int bouton, Runnable action) {
         float d = getResources().getDisplayMetrics().density; LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setGravity(Gravity.CENTER); l.setPadding((int) (32 * d), 0, (int) (32 * d), 0); l.setBackgroundColor(getColor(R.color.fond));
-        TextView h = new TextView(this), p = new TextView(this); h.setText(R.string.hors_ligne); h.setTextSize(22); h.setTextColor(Color.WHITE); h.setGravity(Gravity.CENTER); p.setText(R.string.hors_ligne_texte); p.setTextSize(15); p.setTextColor(0xFFA9A9B8); p.setGravity(Gravity.CENTER); p.setPadding(0, (int) (12 * d), 0, (int) (24 * d));
-        Button b = new Button(this); b.setText(R.string.reessayer); b.setAllCaps(false); b.setTextColor(Color.WHITE); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.violet))); b.setMinHeight((int) (48 * d)); b.setOnClickListener(v -> { rate = false; web.reload(); });
-        l.addView(h); l.addView(p); l.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)); panne = l; racine.addView(l, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        TextView h = new TextView(this), p = new TextView(this); h.setText(titre); h.setTextSize(22); h.setTextColor(Color.WHITE); h.setGravity(Gravity.CENTER); p.setText(texte); p.setTextSize(15); p.setTextColor(0xFFA9A9B8); p.setGravity(Gravity.CENTER); p.setPadding(0, (int) (12 * d), 0, (int) (24 * d));
+        Button b = new Button(this); b.setText(bouton); b.setAllCaps(false); b.setTextColor(Color.WHITE); b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.violet))); b.setMinHeight((int) (48 * d)); b.setOnClickListener(v -> action.run());
+        l.addView(h); l.addView(p); l.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)); racine.addView(l, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)); return l;
+    }
+
+    /** Le moteur de pages d'Android se met à jour par le magasin. S'il est resté trop ancien, NewLabs s'afficherait mal : on le dit, avec le lien pour le mettre à jour. */
+    private boolean vieux() {
+        PackageInfo w = Build.VERSION.SDK_INT >= 26 ? WebView.getCurrentWebViewPackage() : null; if (w == null || w.versionName == null) return false; int v;
+        try { v = Integer.parseInt(w.versionName.split("\\.")[0]); } catch (NumberFormatException e) { return false; } if (v >= 111) return false; String nom = w.packageName;
+        panne = message(R.string.vieux, R.string.vieux_texte, R.string.mettre_a_jour, () -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + nom))); } catch (ActivityNotFoundException e) { dehors(Uri.parse("https://play.google.com/store/apps/details?id=" + nom)); } }); return true;
     }
 
     // ── Bouton retour : la page ferme d'abord ce qu'elle a d'ouvert, puis on recule, puis on quitte ──
@@ -205,9 +218,12 @@ public class MainActivity extends Activity {
         private void abandonne(String id) { Object[] o = ouverts.remove(id); if (o == null) return; try { ((OutputStream) o[0]).close(); } catch (Exception e) { /* déjà fermé */ } if (o[1] != null) getContentResolver().delete((Uri) o[1], null, null); }
     }
 
-    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); if (web != null) web.saveState(b); }
+
+    /** Après la mise à jour demandée, on repart sans rien toucher. */
+    @Override protected void onRestart() { super.onRestart(); if (web == null) recreate(); }
 
     @Override protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); }
 
-    @Override protected void onDestroy() { racine.removeView(web); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (web != null) { racine.removeView(web); web.destroy(); } super.onDestroy(); }
 }
