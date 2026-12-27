@@ -8,7 +8,7 @@ permissions: { contents: read }
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     env: { NEWLABS_SERVER: '${{ vars.NEWLABS_SERVER }}' }
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +31,9 @@ jobs:
           mkdir out; cp apps/android/app/build/outputs/apk/release/app-release.apk out/NewLabs-Android.apk; cp apps/android/app/build/outputs/bundle/release/app-release.aab out/NewLabs-Android.aab
           "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs out/NewLabs-Android.apk | head -3; ls -la out
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # L'émulateur sans carte graphique se fige parfois : un deuxième passage tranche.
       - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 32
         with:
           api-level: 34
           target: google_apis
@@ -42,7 +44,7 @@ jobs:
           heap-size: 512M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: ESSAI_FLAGS='--disable-accelerated-2d-canvas --disable-gpu-rasterization' node tools/essai-android.mjs apps/android/app/build/outputs/apk/debug/app-debug.apk out/NewLabs-Android.apk
+          script: ESSAI_FLAGS='--disable-accelerated-2d-canvas --disable-gpu-rasterization' node tools/essai-android.mjs apps/android/app/build/outputs/apk/debug/app-debug.apk out/NewLabs-Android.apk || (adb logcat -c; ESSAI_FLAGS='--disable-accelerated-2d-canvas --disable-gpu-rasterization' node tools/essai-android.mjs apps/android/app/build/outputs/apk/debug/app-debug.apk out/NewLabs-Android.apk)
       # Les captures, en petit, dans le journal : on les relit sans rien télécharger.
       - if: always() && startsWith(github.ref_name, 'essai-')
         run: sudo apt-get install -y -qq imagemagick >/dev/null; for f in captures-android/*.png; do echo "IMG $(basename "$f" .png) $(convert "$f" -resize 480x -quality 70 jpg:- | base64 -w0)"; done

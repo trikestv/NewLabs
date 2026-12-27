@@ -24,8 +24,10 @@ export class Natif {
   static async ouvre(c: NatChoix, recu: (d: any) => void) { return new Natif(await inv<NatInfos>('moteur_ouvre', { sortie: c.sortie, exclusif: c.exclusif, trames: c.trames }), recu); }
   /** Les ordres d'un même geste partent ensemble, tout de suite après. */
   envoie(a: any[]) { this.q.push(a); if (!this.prevu) { this.prevu = true; queueMicrotask(() => { this.prevu = false; void this.tour(); }); } }
+  /** Au plus 4 Mo par paquet : un gros instrument qui charge ne retient pas les notes jouées. */
+  private lot() { let n = 0, i = 0; while (i < this.q.length && n < 4e6) { for (const x of this.q[i]) n += x instanceof Int16Array ? x.byteLength : Array.isArray(x) && x[0] instanceof Float32Array ? x.reduce((s: number, c: Float32Array) => s + c.byteLength, 0) : 0; i++; } return this.q.splice(0, i); }
   /** Un seul paquet en route à la fois : l'ordre des commandes est garanti. */
-  private async tour() { if (this.occupe || !this.t) return; this.occupe = true; const q = this.q; this.q = []; try { for (const d of depaquet(await inv<ArrayBuffer>('moteur', paquet(q)))) { if (d.t === 'm') this.attente = d.mic ?? 0; if (this.t) this.recu(d); } } catch (e) { if (this.t) this.recu({ t: 'perdu', m: String((e as any)?.message ?? e) }); } finally { this.occupe = false; } if (this.q.length) void this.tour(); }
+  private async tour() { if (this.occupe || !this.t) return; this.occupe = true; const q = this.lot(); try { for (const d of depaquet(await inv<ArrayBuffer>('moteur', paquet(q)))) { if (d.t === 'm') this.attente = d.mic ?? 0; if (this.t) this.recu(d); } } catch (e) { if (this.t) this.recu({ t: 'perdu', m: String((e as any)?.message ?? e) }); } finally { this.occupe = false; } if (this.q.length) void this.tour(); }
   /** Branche le micro choisi, ou le débranche avec `null`. */
   async entree(id: string | null) { const r = await inv<{ ms: number; nom: string }>('moteur_micro', { id }); this.carte = r.ms / 1000; return r; }
   async ferme() { if (this.t) clearInterval(this.t); this.t = null; this.q = []; await inv('moteur_ferme').catch(() => {}); }

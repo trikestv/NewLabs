@@ -33,7 +33,7 @@ Le détail des 50 domaines travaillés, avec ce qui manque, est dans [AMELIORATI
 - **Vente de Premium** : le code est prêt et essayé contre une copie locale de Stripe, pas contre le vrai service. Il manque les clés Stripe et un vendeur déclaré ([docs/SERVEUR.md](docs/SERVEUR.md)).
 - **Signature de l'exe** : Windows SmartScreen affiche un avertissement. La demande de certificat gratuit est prête, elle doit être faite par le propriétaire du dépôt ([docs/SIGNATURE.md](docs/SIGNATURE.md)).
 - **Google Play et application iPhone** : l'APK est joint aux releases, hors du magasin. Sur iPhone, le site s'installe sur l'écran d'accueil ; une application y demanderait un compte développeur Apple payant sans rien ajouter.
-- **Pilotes ASIO** : leur kit de développement est sous GPLv3, ce qui changerait la licence de l'exe. Le mode exclusif de WASAPI donne un retard comparable sur la plupart des cartes.
+- **Pilotes ASIO** : leur kit de développement est sous GPLv3, ce qui changerait la licence de l'exe. Le mode exclusif de WASAPI réserve déjà la carte et accepte des paquets de 128 échantillons.
 - **Plugins** : pas d'automation de leurs réglages, pas de VST2 (format abandonné, sans licence libre). L'hôte est essayé avec nos deux plugins d'essai, pas encore avec ceux du commerce.
 - Les sons de la banque et les effets sont contrôlés par mesure et par un modèle d'écoute, pas un par un à l'oreille.
 

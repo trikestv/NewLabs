@@ -21,3 +21,9 @@ fn attend(m: &Moteur, s: f32, mut f: impl FnMut(Retour) -> bool) { let t = Insta
 #[test] fn deux_moteurs_ne_se_melangent_pas() {
     let un = |bpm: f64| std::thread::spawn(move || { let mut c = Coeur::new(48000.0); c.ordre(Ordre::Appel("set_bpm".into(), vec![bpm]), &mut |_| {}); c.ordre(Ordre::Appel("play".into(), vec![0.0]), &mut |_| {}); let (mut l, mut r) = ([0f32; 128], [0f32; 128]); for _ in 0..3750 { c.bloc(None, &mut l, &mut r, &mut |_| {}); } c.moteur().beat() }); let (a, b) = (un(60.0), un(180.0)); let (a, b) = (a.join().unwrap(), b.join().unwrap()); assert!((a - 10.0).abs() < 0.01, "{a}"); assert!((b - 30.0).abs() < 0.01, "{b}");
 }
+#[test] fn banque_en_plusieurs_bouts() {
+    let m = Moteur::ouvre(Choix { sortie: "essai".into(), trames: 256, ..Default::default() }).unwrap(); let d: Vec<u8> = (0..48000).flat_map(|i| (((i as f32 * 0.0576).sin() * 16000.0) as i16).to_le_bytes()).collect(); let (a, b) = d.split_at(60000);
+    m.ordres(proto::lit(&paquet(r#"[["track_add",1,0],["track_mix",1,1,0,0,0,0,0],["inst_set",1,1,0],["@bank",1,1,48000,48000],["@bankd",1,30000,{"i":[0,18000]}]]"#, b)).unwrap()); m.ordres(proto::lit(&paquet(r#"[["@bankd",1,0,{"i":[0,30000]}],["@buf",[0,1,60,0,127,0,1,0,0,0,0,1],"zones_set",1,1,1],["note_on",1,60,1]]"#, a)).unwrap());
+    let mut fort = 0f32; attend(&m, 3.0, |r| { if let Retour::Mesure { m, .. } = r { fort = fort.max(m[4]); } fort > 0.05 });
+    for j in [r#"[["@bank",1,1,48000,0]]"#, r#"[["@bank",1,1,48000,900000000]]"#, r#"[["@bankd",1,0]]"#] { assert!(proto::lit(&paquet(j, &[])).is_err(), "{j}"); }
+}

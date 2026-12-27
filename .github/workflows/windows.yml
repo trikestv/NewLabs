@@ -7,7 +7,7 @@ on:
     tags: ['v*']
     paths-ignore: ['**.md', 'tests/**', '.github/**']
 permissions: { contents: read }
-concurrency: { group: release, cancel-in-progress: false }
+concurrency: { group: 'release-${{ github.ref }}', cancel-in-progress: false }
 jobs:
   tests:
     uses: ./.github/workflows/tests.yml

@@ -1,5 +1,5 @@
 //! Fils audio : un pour la sortie, qui porte le moteur, un pour le micro. La page envoie des ordres et relève les réponses.
-use crate::{coeur::{Coeur, Ordre, Retour}, flux::{Anneau, Suivi}, vst::Registre}; use newlabs_dsp::dsp::BLOCK;
+use crate::{coeur::{Coeur, Ordre, Retour}, flux::{Anneau, Suivi}, vst::Registre}; use newlabs_dsp::{dsp::BLOCK, inst::Bank}; use std::collections::HashMap;
 use std::{sync::{atomic::{AtomicBool, AtomicU32, Ordering::Relaxed}, mpsc::{channel, sync_channel, Receiver, Sender, SyncSender}, Arc, Mutex}, thread::JoinHandle, time::{Duration, Instant}};
 
 #[derive(Clone, Debug, Default)] pub struct Choix { pub sortie: String, pub exclusif: bool, pub trames: u32, pub sr: u32 }
@@ -7,7 +7,7 @@ use std::{sync::{atomic::{AtomicBool, AtomicU32, Ordering::Relaxed}, mpsc::{chan
 /// Micro ouvert : retard de la carte en millisecondes, et son nom. L'attente avant le moteur s'y ajoute : elle est dans chaque `Mesure`.
 #[derive(Clone, Debug, Default)] pub struct InfosMicro { pub ms: f64, pub nom: String }
 struct Micro { stop: Arc<AtomicBool>, fil: Option<JoinHandle<()>> } impl Drop for Micro { fn drop(&mut self) { self.stop.store(true, Relaxed); if let Some(f) = self.fil.take() { let _ = f.join(); } } }
-pub struct Moteur { tx: Sender<Ordre>, tr: Sender<Retour>, rx: Mutex<Receiver<Retour>>, stop: Arc<AtomicBool>, fil: Option<JoinHandle<()>>, micro: Mutex<Option<Micro>>, boucle: Arc<Anneau>, choix: Choix, pub infos: Infos }
+pub struct Moteur { tx: Sender<Ordre>, tr: Sender<Retour>, rx: Mutex<Receiver<Retour>>, stop: Arc<AtomicBool>, fil: Option<JoinHandle<()>>, micro: Mutex<Option<Micro>>, boucle: Arc<Anneau>, choix: Choix, banques: Mutex<HashMap<usize, (Bank, usize)>>, pub infos: Infos }
 pub type Pret = SyncSender<Result<Infos, String>>;
 /// Ce dont un pilote a besoin pour faire tourner le moteur.
 pub struct Prise { pub rx: Receiver<Ordre>, pub tx: Sender<Retour>, pub stop: Arc<AtomicBool>, pub pret: Pret }
@@ -15,7 +15,7 @@ impl Moteur {
     pub fn ouvre(c: Choix) -> Result<Self, String> {
         let (tx, rx) = channel(); let (tr, rr) = channel(); let (pret, vu) = sync_channel(1); let stop = Arc::new(AtomicBool::new(false)); let boucle = Arc::new(Anneau::default()); let p = Prise { rx, tx: tr.clone(), stop: stop.clone(), pret }; let (choix, b) = (c.clone(), boucle.clone());
         let fil = std::thread::Builder::new().name("newlabs-son".into()).stack_size(8 << 20).spawn(move || { if c.sortie == "essai" { essai(c, p, b); return; } #[cfg(windows)] crate::son::joue(c, p); #[cfg(not(windows))] { let _ = p.pret.send(Err("Pas de carte son ici.".into())); } }).map_err(|e| e.to_string())?;
-        match vu.recv_timeout(Duration::from_secs(12)) { Ok(Ok(infos)) => Ok(Self { tx, tr, rx: Mutex::new(rr), stop, fil: Some(fil), micro: Mutex::new(None), boucle, choix, infos }), Ok(Err(e)) => { let _ = fil.join(); Err(e) } Err(_) => { stop.store(true, Relaxed); Err("La carte son ne répond pas.".into()) } }
+        match vu.recv_timeout(Duration::from_secs(12)) { Ok(Ok(infos)) => Ok(Self { tx, tr, rx: Mutex::new(rr), stop, fil: Some(fil), micro: Mutex::new(None), boucle, choix, banques: Mutex::default(), infos }), Ok(Err(e)) => { let _ = fil.join(); Err(e) } Err(_) => { stop.store(true, Relaxed); Err("La carte son ne répond pas.".into()) } }
     }
     /// Branche un micro (chaîne vide : celui de Windows par défaut) ou le débranche, sans interrompre la sortie.
     pub fn micro(&self, id: Option<&str>) -> Result<InfosMicro, String> {
@@ -24,7 +24,8 @@ impl Moteur {
         #[cfg(windows)] { let a = Arc::new(Anneau::default()); let stop = Arc::new(AtomicBool::new(false)); let ((sr, paquet, ms, nom), fil) = crate::son::micro(id.into(), self.choix.exclusif, self.choix.trames, a.clone(), stop.clone(), self.tr.clone())?; *m = Some(Micro { stop, fil: Some(fil) }); let _ = self.tx.send(Ordre::Micro(Some((a, sr, paquet)))); Ok(InfosMicro { ms, nom }) }
         #[cfg(not(windows))] { let _ = (id, &self.tr); Err("Pas de micro ici.".into()) }
     }
-    pub fn ordres(&self, v: Vec<Ordre>) { for o in v { let _ = self.tx.send(o); } }
+    /// Les banques qui arrivent par bouts sont assemblées ici : le fil audio ne reçoit qu'une banque entière, sans rien copier.
+    pub fn ordres(&self, v: Vec<Ordre>) { for o in v { let o = match o { Ordre::BanqueDebut(id, ch, sr, n) => { if let Ok(mut b) = self.banques.lock() { b.insert(id, (Bank { d: vec![0; n], ch, sr }, 0)); } continue; } Ordre::BanqueBout(id, i, d) => { let Ok(mut b) = self.banques.lock() else { continue }; let Some((k, fait)) = b.get_mut(&id) else { continue }; let n = k.d.len(); let i = i.min(n); let m = d.len().min(n - i); k.d[i..i + m].copy_from_slice(&d[..m]); *fait += m; if *fait < n { continue; } match b.remove(&id) { Some((k, _)) => Ordre::Banque(id, k), None => continue } } o => o }; let _ = self.tx.send(o); } }
     /// Pareil, en remplaçant chaque plugin demandé par sa moitié audio.
     pub fn ordres_vst(&self, v: Vec<Ordre>, r: &Registre) { self.ordres(greffe(v, r)); }
     pub fn retours(&self) -> Vec<Retour> { self.rx.lock().map(|r| r.try_iter().take(4096).collect()).unwrap_or_default() }
