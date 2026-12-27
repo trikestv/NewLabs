@@ -37,9 +37,15 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: node tools/essai-android.mjs apps/android/app/build/outputs/apk/debug/app-debug.apk out/NewLabs-Android.apk
+      # Les captures, en petit, dans le journal : on les relit sans rien télécharger.
+      - if: always() && startsWith(github.ref_name, 'essai-')
+        run: for f in captures-android/*.png; do echo "IMG $(basename "$f" .png) $(convert "$f" -resize 480x -quality 70 jpg:- | base64 -w0)"; done
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: captures-android, path: captures-android, if-no-files-found: ignore }
