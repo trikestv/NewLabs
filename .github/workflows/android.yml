@@ -3,7 +3,7 @@ name: Application Android
 on:
   workflow_dispatch: {}
   workflow_call: { secrets: { ANDROID_CLE: { required: false }, ANDROID_MDP: { required: false } } }
-  push: { branches: ['essai-*'], paths: ['apps/android/**', 'tools/essai-android.mjs', '.github/workflows/android.yml'] }
+  push: { branches: ['essai-*'], paths: ['apps/android/**', 'apps/web/**', 'packages/**', 'tools/essai-android.mjs', '.github/workflows/android.yml'] }
 permissions: { contents: read }
 jobs:
   apk:
