@@ -26,6 +26,7 @@ jobs:
           echo "version=$v" | tee -a "$GITHUB_OUTPUT"
       - run: npm install --no-audit --no-fund
       - run: npm run desktop:build
+        env: { NEWLABS_SERVER: '${{ vars.NEWLABS_SERVER }}' }
       - shell: pwsh
         run: |
           $r = 'apps/desktop/src-tauri/target/release'; mkdir out | Out-Null
