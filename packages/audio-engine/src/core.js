@@ -1,6 +1,6 @@
 // Pont vers le moteur WebAssembly. Le même code tourne dans l'AudioWorklet, en secours sur le thread principal et pour l'export hors ligne.
 export class NLCore {
-  constructor(bytes, sr) { this.x = new WebAssembly.Instance(new WebAssembly.Module(bytes), {}).exports; this.sr = sr; this.x.init(sr); this.rec = null; this.view(); }
+  constructor(bytes, sr) { this.x = (bytes instanceof WebAssembly.Instance ? bytes : new WebAssembly.Instance(bytes instanceof WebAssembly.Module ? bytes : new WebAssembly.Module(bytes), {})).exports; this.sr = sr; this.x.init(sr); this.rec = null; this.view(); }
   view() { const m = this.x.memory.buffer; if (m === this.m && m.byteLength) return; this.m = m; this.i = [0, 1].map(c => new Float32Array(m, this.x.in_ptr(c), 128)); this.o = [0, 1].map(c => new Float32Array(m, this.x.out_ptr(c), 128)); if (this.x.memory.buffer !== m) { this.m = null; this.view(); } }
   cmd(a) {
     const x = this.x, op = a[0];
