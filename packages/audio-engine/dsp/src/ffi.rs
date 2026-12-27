@@ -7,6 +7,8 @@ thread_local! { static G: std::cell::UnsafeCell<Etat> = const { std::cell::Unsaf
 fn g() -> &'static mut Etat { G.with(|c| unsafe { &mut *c.get() }) }
 pub fn e() -> &'static mut Engine { g().e.get_or_insert_with(|| Engine::new(48000.0)) }
 fn res(v: Vec<f32>) -> usize { let n = v.len(); g().res = v; n } fn txt(v: Vec<u8>) -> usize { g().txt = v; g().txt.len() } fn buf() -> &'static mut Vec<f64> { &mut g().buf }
+/// Libère le moteur de ce fil.
+pub fn oublie() { let e = g().e.take(); drop(e); }
 /// Résultats lus directement par l'application Windows, sans passer par un pointeur.
 pub fn floats() -> &'static [f32] { &g().res } pub fn tampon(v: &[f64]) { let b = buf(); b.clear(); b.extend_from_slice(v); }
 /// Un nombre venu de la page, converti comme le fait WebAssembly : -1 devient la plus grande valeur d'un entier sans signe.

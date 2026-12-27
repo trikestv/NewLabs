@@ -7,7 +7,7 @@ on:
     tags: ['v*']
     paths-ignore: ['**.md', 'tests/**', '.github/**']
 permissions: { contents: read }
-concurrency: { group: release, cancel-in-progress: false }
+concurrency: { group: 'release-${{ github.ref }}', cancel-in-progress: false }
 jobs:
   tests:
     uses: ./.github/workflows/tests.yml
@@ -34,7 +34,10 @@ jobs:
           mkdir portable | Out-Null; Copy-Item "$r/newlabs.exe" portable/NewLabs.exe; Copy-Item LICENSES.md portable/LICENSES.txt
           Compress-Archive portable/* out/NewLabs-portable.zip
       # Installe le vrai setup, lance l'application et s'en sert : démarrage, son, accords, puis séparation avec le vrai modèle.
+      - shell: pwsh
+        run: cargo build --release --manifest-path packages/natif/essai-vst/Cargo.toml; New-Item -ItemType Directory -Force "$env:CommonProgramFiles/VST3" | Out-Null; Copy-Item packages/natif/essai-vst/target/release/essai_vst.dll "$env:CommonProgramFiles/VST3/Essai.vst3"
       - run: node tools/essai-windows.mjs out/NewLabs-Setup.exe
+        env: { ESSAI_VST: '1' }
         timeout-minutes: 20
       - uses: actions/upload-artifact@v4
         with: { name: NewLabs-Windows, path: out }
