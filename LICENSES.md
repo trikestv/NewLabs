@@ -88,6 +88,7 @@ Texte de la licence MIT, valable pour ces deux modèles, avec leurs mentions : �
 | ONNX Runtime Web (Microsoft) | exécute le modèle de séparation | MIT |
 | Inter, JetBrains Mono | polices | SIL OFL 1.1 |
 | Tauri 2, tauri-plugin-dialog | application Windows | MIT ou Apache-2.0 |
+| androidx.webkit | application Android | Apache-2.0 |
 | percent-encoding | noms de fichiers | MIT ou Apache-2.0 |
 | Microsoft WebView2Loader | application Windows | licence du SDK Microsoft WebView2 |
 

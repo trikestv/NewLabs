@@ -1,31 +1,23 @@
 # Serveur NewLabs
 
-Comptes, publications, messages, communautés, défis, projets à plusieurs, offres et modération. Un seul programme Node, une base SQLite, un dossier de fichiers. Il sert aussi le site.
+Comptes, publications, messages, communautés, défis, projets à plusieurs, offres, Premium et modération. Un seul programme Node, une base SQLite, un dossier de fichiers. Il sert aussi le site.
 
 Sans lui, le studio marche quand même et la communauté n'apparaît pas. S'il tombe en panne, elle affiche « momentanément indisponible » et revient toute seule.
 
 ## Lancer
 
-```sh
-# avec Docker, depuis la racine du dépôt
-docker compose -f apps/server/compose.yml up -d --build
+**En ligne**, sur un vrai serveur : `./installer.sh`. HTTPS, sauvegardes, surveillance, paiements et dépannage sont expliqués dans [docs/SERVEUR.md](../../docs/SERVEUR.md).
 
-# ou directement (Node 22.13 ou plus)
+**Sur ta machine**, pour développer (Node 22.13 ou plus) :
+
+```sh
 npm install && npm run build
 NEWLABS_ADMIN=ton_pseudo npm start -w @newlabs/server     # http://localhost:8787
 ```
 
-Inscris-toi en premier avec le pseudo donné dans `NEWLABS_ADMIN` : ce compte peut modérer et nommer des modérateurs.
+Le compte créé avec le pseudo de `NEWLABS_ADMIN` est administrateur. Hors de la machine et du réseau local, l'API exige le HTTPS.
 
-Le micro et l'installation sur téléphone exigent le HTTPS. Avec Caddy :
-
-```
-studio.exemple.fr {
-  reverse_proxy localhost:8787
-}
-```
-
-Écris ensuite cette adresse dans `newlabs.config.json`, à la racine du dépôt, puis publie une version : le site et les applications s'y relient tout seuls. Personne n'a d'adresse à saisir.
+L'API est décrite dans [docs/API.md](../../docs/API.md), écrite à partir des routes : `node tools/api-doc.mjs` la refait.
 
 ## Réglages
 
@@ -39,10 +31,13 @@ studio.exemple.fr {
 | `NEWLABS_QUOTA_MO` | espace par compte, en Mo | `2000` |
 | `NEWLABS_ORIGINS` | autres sites autorisés à appeler l'API, séparés par des virgules | vide |
 | `NEWLABS_NAME` | nom affiché | `NewLabs` |
+| `NEWLABS_URL` | adresse publique, en HTTPS ; nécessaire pour vendre | vide |
+| `NEWLABS_STRIPE_KEY`, `NEWLABS_STRIPE_WEBHOOK` | clé secrète Stripe et secret du webhook | vide |
+| `NEWLABS_HTTP` | `1` pour accepter les comptes sans HTTPS. Les mots de passe passent alors en clair : seulement pour un essai | `0` |
 
 ## Données
 
-- `donnees/newlabs.db` : la base. `donnees/fichiers` : sons, images, vidéos. `donnees/sauvegardes` : une copie de la base par jour, sept jours gardés. Copie aussi `fichiers` ailleurs, il n'est pas dans ces copies.
+- `donnees/newlabs.db` : la base. `donnees/fichiers` : sons, images, vidéos. `donnees/sauvegardes` : une copie de la base par jour, sept jours gardés. Pour tout sauver, fichiers compris : `node src/outils.mjs sauvegarde <dossier>`.
 - `donnees/secret` signe les liens privés. Ne le partage pas.
 - Pas d'e-mail demandé : un compte perdu se récupère avec un des six codes de secours donnés à l'inscription.
 
@@ -55,7 +50,7 @@ studio.exemple.fr {
 
 ## Ce qu'il ne fait pas
 
-- **Aucun paiement.** Les offres sont gratuites ou « sur demande ». Vendre exige un statut légal, des conditions de vente et un prestataire de paiement.
+- Les offres entre membres restent gratuites ou « sur demande » : NewLabs n'encaisse rien pour elles. Seul Premium se paie, chez Stripe, et reste fermé sans clés ni vendeur déclaré.
 - Pas de conversion audio ni vidéo : le fichier envoyé est servi tel quel.
 - Avant d'ouvrir à tout le monde, ajoute tes mentions légales et l'adresse de contact de la modération.
 

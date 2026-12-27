@@ -38,22 +38,32 @@ jobs:
         timeout-minutes: 20
       - uses: actions/upload-artifact@v4
         with: { name: NewLabs-Windows, path: out }
+  apk:
+    uses: ./.github/workflows/android.yml
+    secrets: { ANDROID_CLE: '${{ secrets.ANDROID_CLE }}', ANDROID_MDP: '${{ secrets.ANDROID_MDP }}' }
   release:
-    needs: [tests, exe]
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
+    needs: [tests, exe, apk]
+    # Un souci sur Android ne retarde pas Windows : l'APK précédent est alors repris, et les notes le disent.
+    if: ${{ !cancelled() && needs.tests.result == 'success' && needs.exe.result == 'success' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
     runs-on: ubuntu-latest
     permissions: { contents: write }
-    env: { GH_TOKEN: '${{ github.token }}', V: 'v${{ needs.exe.outputs.version }}' }
+    env: { GH_TOKEN: '${{ github.token }}', V: 'v${{ needs.exe.outputs.version }}', VRAIE: "${{ secrets.ANDROID_CLE != '' }}" }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - uses: actions/download-artifact@v4
         with: { name: NewLabs-Windows, path: out }
+      - if: needs.apk.result == 'success'
+        uses: actions/download-artifact@v4
+        with: { name: NewLabs-Android, path: android }
       - run: |
           avant=$(git describe --tags --abbrev=0 "$GITHUB_SHA^" 2>/dev/null || true)
+          if [ -f android/NewLabs-Android.apk ]; then mv android/NewLabs-Android.apk out/; apk="Android 8 ou plus. Ouvre le fichier sur ton téléphone et accepte l'installation."; [ "$VRAIE" = true ] || apk="$apk Version d'essai, signée avec une clé publique : ne la prends qu'ici."
+          elif [ -n "$avant" ] && gh release download "$avant" -p NewLabs-Android.apk -D out; then apk="Android 8 ou plus. Inchangé depuis $avant."; else apk=; fi
           {
             echo "- **NewLabs-Setup.exe** : installateur Windows"
-            echo "- **NewLabs-portable.zip** : version sans installation"
+            echo "- **NewLabs-portable.zip** : version Windows sans installation"
+            [ -z "$apk" ] || echo "- **NewLabs-Android.apk** : $apk"
             echo
             echo "L'exe n'est pas signé : si Windows affiche un avertissement, clique sur « Informations complémentaires » puis « Exécuter quand même »."
             echo
@@ -61,4 +71,4 @@ jobs:
             git log --no-merges --pretty='- %s' ${avant:+"$avant.."}"$GITHUB_SHA"
           } > notes.md
           gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --target "$GITHUB_SHA" --title "NewLabs ${V#v}" --notes-file notes.md
-          gh release upload "$V" out/NewLabs-Setup.exe out/NewLabs-portable.zip --clobber
+          gh release upload "$V" out/* --clobber

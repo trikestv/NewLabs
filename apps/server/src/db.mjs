@@ -51,7 +51,7 @@ create table evenements(id text primary key, type text not null, t integer not n
 `];
 export function open(dir) {
   fs.mkdirSync(path.join(dir, 'fichiers'), { recursive: true }); const d = new DatabaseSync(path.join(dir, 'newlabs.db')); d.exec('pragma journal_mode=wal; pragma foreign_keys=on; pragma busy_timeout=4000; pragma synchronous=normal');
-  let v = d.prepare('pragma user_version').get().user_version; for (; v < M.length; v++) { d.exec('begin'); try { d.exec(M[v]); d.exec(`pragma user_version=${v + 1}`); d.exec('commit'); } catch (e) { d.exec('rollback'); throw e; } }
+  let v = d.prepare('pragma user_version').get().user_version; if (v > M.length) { d.close(); throw new Error('Cette base vient d’une version plus récente de NewLabs. Mets le programme à jour, ou restaure une sauvegarde plus ancienne.'); } for (; v < M.length; v++) { d.exec('begin'); try { d.exec(M[v]); d.exec(`pragma user_version=${v + 1}`); d.exec('commit'); } catch (e) { d.exec('rollback'); throw e; } }
   const cache = new Map(), q = s => { let x = cache.get(s); if (!x) cache.set(s, (x = d.prepare(s))); return x; };
   return { raw: d, one: (s, ...a) => q(s).get(...a), all: (s, ...a) => q(s).all(...a), run: (s, ...a) => q(s).run(...a), tx: f => { d.exec('begin immediate'); try { const r = f(); d.exec('commit'); return r; } catch (e) { d.exec('rollback'); throw e; } }, close: () => { cache.clear(); d.close(); } };
 }
