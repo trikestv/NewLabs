@@ -6,6 +6,10 @@ export type NatChoix = { sortie: string; entree: string; exclusif: boolean; tram
 export const natDispo = () => !!(globalThis as any).__TAURI__;
 export const natAppareils = () => inv<{ sorties: Appareil[]; entrees: Appareil[] }>('moteur_appareils');
 
+export const natAvance = () => inv<number>('moteur_avance');
+/** Export par le moteur natif : `n` échantillons à partir du temps `de`. */
+export async function natRendu(q: any[][], sr: number, de: number, n: number) { const b = await (globalThis as any).__TAURI__.core.invoke('moteur_rendu', paquet(q), { headers: { 'x-sr': String(sr), 'x-de': String(de), 'x-n': String(n) } }) as ArrayBuffer, v = new DataView(b); return { lufs: v.getFloat64(0, true), tp: v.getFloat64(8, true), l: new Float32Array(b, 16, n), r: new Float32Array(b, 16 + n * 4, n) }; }
+
 /** Range des ordres et leurs tableaux dans un seul paquet binaire. */
 export function paquet(q: any[][]): Uint8Array {
   const T: (Float32Array | Int16Array)[] = []; let o = 0; const t = new TextEncoder().encode(JSON.stringify(q, (_, v) => { if (v instanceof Float32Array || v instanceof Int16Array) { const r = { [v instanceof Float32Array ? 'f' : 'i']: [o, v.length] }; T.push(v); o += Math.ceil(v.byteLength / 8) * 8; return r; } return typeof v === 'boolean' ? +v : v; }));
