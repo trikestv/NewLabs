@@ -12,7 +12,11 @@ export type Meter = { b: number; roll: number; cin: number; tracks: Map<number, 
 const nullMeter: Meter = { b: 0, roll: 0, cin: 0, tracks: new Map(), m: -70, s: -70, i: -70, tp: -90, pa: 0, pb: 0, inl: 0, inr: 0, hz: 0, conf: 0, sp: new Float32Array(1024).fill(-120), load: 0 };
 export const parseStats = (d: any): Meter => { const a: Float32Array = d.m, n = (a.length - 10) / 3, tracks = new Map<number, [number, number]>(); for (let i = 0; i < n; i++) tracks.set(a[i * 3], [a[i * 3 + 1], a[i * 3 + 2]]); const z = a.subarray(n * 3); return { b: d.b, roll: d.roll, cin: d.cin, tracks, m: z[0], s: z[1], i: z[2], tp: z[3], pa: z[4], pb: z[5], inl: z[6], inr: z[7], hz: z[8], conf: z[9], sp: d.sp, load: d.load ?? 0 }; };
 
-const probe = new NLCore(wasmBytes, 48000);
+/* Avant Chrome 115 (encore courant dans les applications Android), un moteur de cette taille ne peut pas être préparé d'un coup sur le fil principal : là, on en garde quelques-uns prêts d'avance. */
+const mod = await WebAssembly.compile(wasmBytes as BufferSource), prets: WebAssembly.Instance[] = []; let direct = true, enCours = false; try { prets.push(new WebAssembly.Instance(mod, {})); } catch { direct = false; }
+const remplit = async () => { if (direct || enCours) return; enCours = true; try { while (prets.length < 12) prets.push(await WebAssembly.instantiate(mod, {})); } finally { enCours = false; } };
+const neuf = (): WebAssembly.Instance | WebAssembly.Module => { const i = prets.pop(); void remplit(); if (!i && !direct) throw new Error('Le moteur se prépare. Réessaie dans un instant.'); return i ?? mod; };
+await remplit(); const probe = new NLCore(neuf(), 48000);
 export const FX: FxDef[] = probe.json('fx_catalog');
 export const INST: InstCat = probe.json('inst_catalog');
 export const fxDef = (id: string) => FX.find(d => d.id === id);
@@ -31,7 +35,7 @@ export class AudioHost {
     const code = coreSrc.replace('export class', 'class') + '\n' + tailSrc, tries: (() => string)[] = [() => new URL('nl-worklet.js', document.baseURI).href, () => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))];
     if (ctx.audioWorklet) for (const u of tries) { try { await ctx.audioWorklet.addModule(u()); make(); break; } catch { /* essai suivant */ } }
     if (this.mode === 'off') { // secours : traitement sur le thread principal
-      const core = (this.core = new NLCore(wasmBytes, ctx.sampleRate)), n = (this.sp = ctx.createScriptProcessor(2048, 2, 2)); let k = 0, t = 0, f = 0, load = 0; n.onaudioprocess = e => { const a = performance.now(), L = e.outputBuffer.length, i0 = e.inputBuffer.getChannelData(0), i1 = e.inputBuffer.getChannelData(1), o0 = e.outputBuffer.getChannelData(0), o1 = e.outputBuffer.getChannelData(1); for (let p = 0; p < L; p += 128) core.step(i0.subarray(p, p + 128), i1.subarray(p, p + 128), o0.subarray(p, p + 128), o1.subarray(p, p + 128), (d: any) => this.recv(d)); k += L; f += L; t += performance.now() - a; if (f > ctx.sampleRate) { load = t / ((f / ctx.sampleRate) * 1000); t = f = 0; } if (k > ctx.sampleRate / 30) { k = 0; const s = core.stats() as any; s.load = load; this.recv(s); } }; n.connect(ctx.destination); this.mode = 'script'; }
+      const core = (this.core = new NLCore(neuf(), ctx.sampleRate)), n = (this.sp = ctx.createScriptProcessor(2048, 2, 2)); let k = 0, t = 0, f = 0, load = 0; n.onaudioprocess = e => { const a = performance.now(), L = e.outputBuffer.length, i0 = e.inputBuffer.getChannelData(0), i1 = e.inputBuffer.getChannelData(1), o0 = e.outputBuffer.getChannelData(0), o1 = e.outputBuffer.getChannelData(1); for (let p = 0; p < L; p += 128) core.step(i0.subarray(p, p + 128), i1.subarray(p, p + 128), o0.subarray(p, p + 128), o1.subarray(p, p + 128), (d: any) => this.recv(d)); k += L; f += L; t += performance.now() - a; if (f > ctx.sampleRate) { load = t / ((f / ctx.sampleRate) * 1000); t = f = 0; } if (k > ctx.sampleRate / 30) { k = 0; const s = core.stats() as any; s.load = load; this.recv(s); } }; n.connect(ctx.destination); this.mode = 'script'; }
     this.sync = new Syncer(this.send, FX, INST, this.num, false, this.bank); if (this.proj) { const p = this.proj; this.proj = null; this.apply(p); }
   }
   private recv(d: any) { if (d.t === 'm') { this.meter = parseStats(d); this.onMeter.forEach(f => f(this.meter)); } else if (d.t === 'rec') this.onRec?.(d); else if (d.t === 'recend') { this.recEnd?.(); this.recEnd = null; } else if (d.t === 'ans') { this.asks.get(d.id)?.(d.v); this.asks.delete(d.id); } }
@@ -73,7 +77,7 @@ export const banksOf = (p: Project) => new Set(p.tracks.map(t => (t.synth ? INST
 /** Moteur hors ligne : même code DSP que la lecture, donc même son. */
 export class Offline {
   core: any; private nums = new Map<string, number>(); private free = 1;
-  constructor(public sr: number) { this.core = new NLCore(wasmBytes, sr); }
+  constructor(public sr: number) { this.core = new NLCore(neuf(), sr); }
   num = (id: string) => { let n = this.nums.get(id); if (n === undefined) { n = this.free++; this.nums.set(id, n); } return n; };
   put(id: string, p: Pcm) { const n = this.num(id); this.core.cmd(['@smp', n, p.sr, p.ch]); return n; }
   get(n: number, sr = this.sr): Pcm { return { sr, ch: this.core.sample(n) }; }
