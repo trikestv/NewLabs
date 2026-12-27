@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">NewLabs</string>
+    <string name="hors_ligne">Pas de connexion</string>
+    <string name="hors_ligne_texte">NewLabs n’a pas pu s’ouvrir. Vérifie ta connexion, puis réessaie. Tes projets sont toujours sur ce téléphone.</string>
+    <string name="reessayer">Réessayer</string>
+    <string name="encore">Appuie encore une fois pour quitter</string>
+    <string name="telechargement">Téléchargement en cours : %1$s</string>
+    <string name="choisir">Choisir un fichier</string>
+    <string name="aucune_app">Aucune application ne peut ouvrir ce lien.</string>
+</resources>

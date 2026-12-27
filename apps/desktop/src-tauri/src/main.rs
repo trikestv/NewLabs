@@ -81,6 +81,15 @@ fn big_icon(w: &tauri::WebviewWindow) {
     unsafe { if let Ok(m) = GetModuleHandleW(None) { if let Ok(i) = LoadImageW(Some(m.into()), PCWSTR(32512 as *const u16), IMAGE_ICON, 48, 48, LR_SHARED) { SendMessageW(h, WM_SETICON, Some(WPARAM(ICON_BIG as usize)), Some(LPARAM(i.0 as isize))); } } }
 }
 
+/// Ouvre une page dans le navigateur de l'ordinateur (paiement, facture, lien d'un artiste). Seulement une adresse https, et sans passer par un interpréteur de commandes.
+#[tauri::command]
+fn open_web(url: String) -> Result<(), String> {
+    if !url.starts_with("https://") || url.len() > 4000 || url.chars().any(|c| c.is_control() || c.is_whitespace() || c == '"') { return Err("adresse refusée".into()); }
+    #[cfg(windows)] let r = std::process::Command::new("rundll32.exe").args(["url.dll,FileProtocolHandler", &url]).spawn();
+    #[cfg(not(windows))] let r = std::process::Command::new("xdg-open").arg(&url).spawn();
+    r.map(|_| ()).map_err(|e| e.to_string())
+}
+
 fn main() {
     let mut ctx = tauri::generate_context!();
     // Essai automatique sur GitHub (tools/essai-windows.mjs) : ouvre le port de contrôle de WebView2, sur cette machine seulement.
@@ -91,7 +100,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(Saving::default())
         .setup(|_app| { #[cfg(windows)] if let Some(w) = _app.get_webview_window("main") { big_icon(&w); } Ok(()) })
-        .invoke_handler(tauri::generate_handler![save_file, save_open, save_chunk, save_close, sound_folders, add_sound_folders, remove_sound_folder, scan_sound_folder, read_sound])
+        .invoke_handler(tauri::generate_handler![save_file, save_open, save_chunk, save_close, sound_folders, add_sound_folders, remove_sound_folder, scan_sound_folder, read_sound, open_web])
         .run(ctx)
         .expect("NewLabs n'a pas pu démarrer");
 }
