@@ -82,6 +82,7 @@ Texte de la licence MIT, valable pour ces deux modèles, avec leurs mentions : �
 | Zustand, Immer | état et historique | MIT |
 | Lucide | icônes | ISC |
 | fflate | archives .newlabs et .zip | MIT |
+| qrcode-generator (Kazuhiko Arase) | QR code des virements | MIT |
 | @breezystack/lamejs | export MP3 | LGPL-3.0 (module séparé, chargé à la demande) |
 | Mediabunny | export OGG et M4A | MPL-2.0 (module séparé, chargé à la demande) |
 | ws | liaisons directes du serveur | MIT |

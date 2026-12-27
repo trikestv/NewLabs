@@ -56,7 +56,7 @@ Priorité : 21 indispensables, 19 importantes, 10 avancées.
 | 46 | Performances | Indispensable | RÉALISÉE | – |
 | 47 | Sécurité et confidentialité | Indispensable | RÉALISÉE | Pas d’audit par un tiers. Sans e-mail, un mot de passe perdu se récupère avec un code de secours. |
 | 48 | Accessibilité | Importante | PARTIELLEMENT RÉALISÉE | Pas essayé avec un lecteur d’écran par une personne concernée. |
-| 49 | Fonctionnalités premium | Avancée | PARTIELLEMENT RÉALISÉE | Formules, droits, codes promo et paiement sont codés. La vente reste fermée sans clés Stripe ni vendeur déclaré. Le studio reste gratuit. |
+| 49 | Fonctionnalités premium | Avancée | PARTIELLEMENT RÉALISÉE | Formules, droits, codes promo et paiement sont codés. Paiement par virement, sans intermédiaire. La vente reste fermée sans IBAN ni vendeur déclaré. Le studio reste gratuit. |
 | 50 | Innovations propres à NewLabs | Avancée | RÉALISÉE | – |
 
 ## Sons et fonctions audio

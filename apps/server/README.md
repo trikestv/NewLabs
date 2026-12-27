@@ -6,7 +6,7 @@ Sans lui, le studio marche quand même et la communauté n'apparaît pas. S'il t
 
 ## Lancer
 
-**En ligne**, sur un vrai serveur : `./installer.sh`. HTTPS, sauvegardes, surveillance, paiements et dépannage sont expliqués dans [docs/SERVEUR.md](../../docs/SERVEUR.md).
+**En ligne**, sur un vrai serveur : `node server.js`, à la racine. HTTPS, sauvegardes, surveillance, virements et dépannage sont expliqués dans [docs/SERVEUR.md](../../docs/SERVEUR.md).
 
 **Sur ta machine**, pour développer (Node 22.13 ou plus) :
 
@@ -21,6 +21,8 @@ L'API est décrite dans [docs/API.md](../../docs/API.md), écrite à partir des 
 
 ## Réglages
 
+`server.js` les remplit à partir de `config.json`. Pour lancer `src/main.js` seul :
+
 | Variable | Rôle | Défaut |
 | --- | --- | --- |
 | `PORT`, `HOST` | port et adresse d'écoute | `8787`, `0.0.0.0` |
@@ -31,13 +33,13 @@ L'API est décrite dans [docs/API.md](../../docs/API.md), écrite à partir des 
 | `NEWLABS_QUOTA_MO` | espace par compte, en Mo | `2000` |
 | `NEWLABS_ORIGINS` | autres sites autorisés à appeler l'API, séparés par des virgules | vide |
 | `NEWLABS_NAME` | nom affiché | `NewLabs` |
-| `NEWLABS_URL` | adresse publique, en HTTPS ; nécessaire pour vendre | vide |
-| `NEWLABS_STRIPE_KEY`, `NEWLABS_STRIPE_WEBHOOK` | clé secrète Stripe et secret du webhook | vide |
+| `NEWLABS_URL` | adresse publique | vide |
+| `NEWLABS_CERT`, `NEWLABS_CLE` | certificat et clé, pour servir en HTTPS | vide |
 | `NEWLABS_HTTP` | `1` pour accepter les comptes sans HTTPS. Les mots de passe passent alors en clair : seulement pour un essai | `0` |
 
 ## Données
 
-- `donnees/newlabs.db` : la base. `donnees/fichiers` : sons, images, vidéos. `donnees/sauvegardes` : une copie de la base par jour, sept jours gardés. Pour tout sauver, fichiers compris : `node src/outils.mjs sauvegarde <dossier>`.
+- `donnees/newlabs.db` : la base. `donnees/fichiers` : sons, images, vidéos. `donnees/sauvegardes` : une copie de la base par jour, sept jours gardés. Pour tout sauver, fichiers compris : `node server.js sauvegarde`.
 - `donnees/secret` signe les liens privés. Ne le partage pas.
 - Pas d'e-mail demandé : un compte perdu se récupère avec un des six codes de secours donnés à l'inscription.
 
@@ -50,10 +52,20 @@ L'API est décrite dans [docs/API.md](../../docs/API.md), écrite à partir des 
 
 ## Ce qu'il ne fait pas
 
-- Les offres entre membres restent gratuites ou « sur demande » : NewLabs n'encaisse rien pour elles. Seul Premium se paie, chez Stripe, et reste fermé sans clés ni vendeur déclaré.
+- Les offres entre membres restent gratuites ou « sur demande » : NewLabs n'encaisse rien pour elles. Seul Premium se paie, par virement, et reste fermé sans IBAN ni vendeur déclaré.
 - Pas de conversion audio ni vidéo : le fichier envoyé est servi tel quel.
 - Avant d'ouvrir à tout le monde, ajoute tes mentions légales et l'adresse de contact de la modération.
 
 ## Tester
 
 `npm test -w @newlabs/server`
+
+| Fichier | Rôle |
+| --- | --- |
+| `../../server.js` | point d'entrée : va chercher le programme s'il manque, met à jour, revient en arrière |
+| `src/lance.js` | surveille le serveur, certificat, sauvegardes de nuit, journal, commandes |
+| `src/certificat.js` | certificat Let's Encrypt (ACME), preuve par le port 80 ou par Cloudflare |
+| `src/reglages.js` | `config.json` et questions du premier lancement |
+| `src/main.js` | site, API et direct |
+| `src/abo.js`, `src/virement.js` | formules, droits, codes, commandes et virements |
+| `src/outils.js` | sauvegarde, vérification, restauration |

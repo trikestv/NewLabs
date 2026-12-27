@@ -1,46 +1,61 @@
-name: Installation du serveur
-# Rejoue une vraie installation sur une machine neuve : HTTPS, compte, sauvegarde, mise à jour, restauration, panne.
+name: Paquet du serveur
+# Fabrique NewLabs-Serveur.zip, puis l'installe sur une machine neuve comme chez un hébergeur : Node et rien d'autre. Le certificat vient de Pebble, la version d'essai officielle de Let's Encrypt.
 on:
   workflow_dispatch: {}
-  push: { paths: ['apps/server/**', 'package-lock.json', '.dockerignore', '.github/workflows/serveur.yml'] }
+  workflow_call: {}
+  push: { branches: ['essai-serveur*'] }
 permissions: { contents: read }
 jobs:
-  installation:
+  paquet:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    defaults: { run: { working-directory: apps/server, shell: bash } }
-    env: { NEWLABS_ESSAI: '1', U: 'https://localhost/api/v1' }
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck -S warning installer.sh nl && ./installer.sh verifie
-      - name: Un port déjà pris arrête tout, sans rien changer
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then node tools/version.mjs "${GITHUB_REF_NAME#v}"; else node tools/version.mjs --libre; fi
+          npm install --no-audit --no-fund && npm run build && node tools/paquet-serveur.mjs out
+      - uses: actions/upload-artifact@v4
+        with: { name: NewLabs-Serveur, path: out }
+  installation:
+    needs: paquet
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { D: studio.exemple.test, U: 'https://studio.exemple.test:8443/api/v1', NEWLABS_ACME: 'https://localhost:14000/dir', NEWLABS_PORT_HTTP: '5002' }
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: NewLabs-Serveur, path: recu }
+      - name: Fausse autorité de Let's Encrypt
         run: |
-          python3 -m http.server 1507 >/dev/null 2>&1 & P=$!; sleep 1
-          if NEWLABS_PORT=1507 ./installer.sh --domaine localhost --admin chef; then exit 1; fi; kill $P; test ! -e .env
+          docker run -d --name dns --net host ghcr.io/letsencrypt/pebble-challtestsrv:latest -defaultIPv4 127.0.0.1 -defaultIPv6 "" -http01 "" -https01 "" -tlsalpn01 ""
+          docker run -d --name acme --net host -e PEBBLE_VA_NOSLEEP=1 ghcr.io/letsencrypt/pebble:latest -config test/config/pebble-config.json -dnsserver 127.0.0.1:8053 -strict
+          docker cp acme:/test/certs/pebble.minica.pem autorite.pem; echo "127.0.0.1 $D" | sudo tee -a /etc/hosts; echo "NODE_EXTRA_CA_CERTS=$PWD/autorite.pem" >> "$GITHUB_ENV"
       - name: Première installation, en HTTPS
         run: |
-          ./installer.sh --domaine localhost --admin chef
-          curl -fsSk "$U/health" | tee /dev/stderr | grep -q '"ok":true'; ! curl -fsSk "$U/health" | grep -q ferme
-          curl -fsSk https://localhost/ | grep -q '<title>NewLabs'
-          curl -sk -o /dev/null -w '%{http_code}\n' http://localhost/ | grep -qE '^30[18]$'
-      - name: Dehors, le port 1506 est fermé
-        run: ip=$(hostname -I | cut -d' ' -f1); if curl -fsS -m 5 "http://$ip:1506/api/v1/health"; then exit 1; fi
-      - name: Compte administrateur
+          mkdir nl && cd nl && unzip -q ../recu/NewLabs-Serveur.zip && ls -a
+          echo '{ "domaine": "studio.exemple.test", "port": 8443, "admin": "chef", "https": { "mode": "auto" } }' > config.json
+          nohup node server.js > ../sortie.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsSk "$U/health" >/dev/null 2>&1 && break; sleep 1; done; cat ../sortie.log 2>/dev/null || cat sortie.log
+          curl -fsSk "$U/health" | tee /dev/stderr | grep -q '"ok":true'; ! curl -fsSk "$U/health" | grep -q ferme; curl -fsSk "https://$D:8443/" | grep -q '<title>NewLabs'
+          curl -svk "https://$D:8443/" 2>&1 | grep -i 'issuer:' | grep -qi pebble; test "$(curl -s -o /dev/null -w '%{http_code}' "http://$D:8443/")" = 308; test "$(curl -s -o /dev/null -w '%{http_code}' "http://$D:5002/")" = 308
+      - name: Compte administrateur, sauvegarde, panne
+        working-directory: nl
         run: |
-          curl -fsSk "$U/auth/signup" -H 'content-type: application/json' -d '{"handle":"chef","name":"Chef","pass":"un-secret-pour-la-ci","age":true}' > /tmp/c.json
-          T=$(node -p 'JSON.parse(require("fs").readFileSync("/tmp/c.json")).token'); curl -fsSk "$U/admin/etat" -H "authorization: Bearer $T" | head -c 300
-      - name: Sauvegarde, puis mise à jour sans rien perdre
-        run: |
-          ./nl sauvegarde; ./nl verifie; ls -la sauvegardes; cp .env /tmp/avant; ./installer.sh; cmp .env /tmp/avant
-          curl -fsSk "$U/auth/login" -H 'content-type: application/json' -d '{"handle":"chef","pass":"un-secret-pour-la-ci"}' >/dev/null
+          curl -fsSk "$U/auth/signup" -H 'content-type: application/json' -d '{"handle":"chef","pass":"un-secret-pour-la-ci","age":true}' > /tmp/c.json; T=$(node -p 'JSON.parse(require("fs").readFileSync("/tmp/c.json")).token'); curl -fsSk "$U/admin/etat" -H "authorization: Bearer $T" | head -c 200; echo
+          node server.js sauvegarde; node server.js verifie; node server.js etat; pkill -9 -f apps/server/src/main.js; sleep 4; for i in $(seq 1 30); do curl -fsSk "$U/health" >/dev/null 2>&1 && break; sleep 1; done; curl -fsSk "$U/users/chef" >/dev/null; tail -5 ../sortie.log
       - name: Restauration
+        working-directory: nl
         run: |
-          curl -fsSk "$U/auth/signup" -H 'content-type: application/json' -d '{"handle":"apres","name":"Après","pass":"un-secret-pour-la-ci","age":true}' >/dev/null
-          ./nl restaure; for i in $(seq 1 30); do curl -fsSk "$U/health" >/dev/null 2>&1 && break; sleep 1; done
-          curl -fsSk "$U/users/chef" >/dev/null; test "$(curl -sk -o /dev/null -w '%{http_code}' "$U/users/apres")" = 404
-      - name: Une panne se répare toute seule
+          curl -fsSk "$U/auth/signup" -H 'content-type: application/json' -d '{"handle":"apres","pass":"un-secret-pour-la-ci","age":true}' >/dev/null; if node server.js restaure; then exit 1; fi
+          pkill -TERM -f '^node server.js$'; sleep 3; node server.js restaure; nohup node server.js >> ../sortie.log 2>&1 & 
+          for i in $(seq 1 60); do curl -fsSk "$U/health" >/dev/null 2>&1 && break; sleep 1; done; curl -fsSk "$U/users/chef" >/dev/null; test "$(curl -sk -o /dev/null -w '%{http_code}' "$U/users/apres")" = 404; test "$(grep -c 'HTTPS en place' ../sortie.log)" = 1
+      - name: Service au démarrage de la machine
+        working-directory: nl
         run: |
-          docker compose kill newlabs; ./nl veille; ./nl etat; cat veille.log
-          ./nl automatique; crontab -l; test "$(crontab -l | grep -c '# newlabs$')" = 2; ./nl automatique >/dev/null; test "$(crontab -l | grep -c '# newlabs$')" = 2
+          pkill -TERM -f '^node server.js$'; sleep 3; chmod o+x "$HOME" "$GITHUB_WORKSPACE"; echo '{ "admin": "chef", "port": 890 }' > config.json; sudo "$(which node)" server.js service
+          for i in $(seq 1 30); do curl -fsS http://localhost:890/api/v1/health >/dev/null 2>&1 && break; sleep 1; done; curl -fsS http://localhost:890/api/v1/health; ps -o user= -C node | sort -u; sudo systemctl restart newlabs; sleep 4; curl -fsS http://localhost:890/api/v1/health >/dev/null; sudo systemctl stop newlabs; ! pgrep -f apps/server/src/main.js
       - if: failure()
-        run: docker compose --profile https logs --tail 80
+        run: cat sortie.log; docker logs acme --tail 40; sudo journalctl -u newlabs --no-pager -n 40

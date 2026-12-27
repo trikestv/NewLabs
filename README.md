@@ -20,8 +20,8 @@ Studio de musique gratuit, en site web, en application Windows et en application
 - **Mastering** : 8 styles calés en LUFS.
 - **Lecteur** : bibliothèque, file d'attente, playlists, favoris, pochettes, commandes du clavier et du téléphone. **Platines** : deux morceaux calés sur les temps, égaliseur, filtre, écho, boucles, repères, enregistrement du mix.
 - **Communauté** (quand le serveur NewLabs est en ligne) : comptes, profils, publications, commentaires, abonnements, messages, groupes, défis et concours, offres de sons et de services, et **projets à plusieurs en direct**.
-- **Premium** (facultatif, quand le serveur est en ligne) : plus d'espace, plus de projets en ligne, statistiques détaillées. Abonnement mensuel ou annuel, codes promo, résiliation en ligne. Le studio reste gratuit et complet.
-- **Administration** : membres, signalements, contenus, défis, formules, codes promo, paiements, journal, état du serveur.
+- **Premium** (facultatif, quand le serveur est en ligne) : plus d'espace, plus de projets en ligne, statistiques détaillées. Au mois ou à l'année, payé par virement sans frais ni prélèvement automatique, codes promo. Le studio reste gratuit et complet.
+- **Administration** : membres, signalements, contenus, défis, formules, codes promo, virements, journal, état du serveur.
 - **Import** : WAV, MP3, OGG, FLAC, M4A, AIFF, MIDI, .newlabs. **Export** : WAV, MP3, FLAC, MIDI, pistes séparées, .newlabs, plus OGG et M4A si le navigateur sait les encoder.
 - **Téléphone et tablette** : interface adaptée, site installable, studio utilisable hors connexion.
 - **Accessibilité** : taille des pages, contraste renforcé, moins de mouvement, navigation au clavier, couleurs au choix. Français et anglais.
@@ -30,7 +30,7 @@ Le détail des 50 domaines travaillés, avec ce qui manque, est dans [AMELIORATI
 
 ## Pas encore fait
 
-- **Vente de Premium** : le code est prêt et essayé contre une copie locale de Stripe, pas contre le vrai service. Il manque les clés Stripe et un vendeur déclaré ([docs/SERVEUR.md](docs/SERVEUR.md)).
+- **Vente de Premium** : le paiement par virement est prêt et essayé de bout en bout, sauf avec un vrai compte en banque. Il manque l'IBAN, à saisir dans l'administration, et un vendeur déclaré ([docs/SERVEUR.md](docs/SERVEUR.md)). Personne ne prélève l'argent à ta place : tu confirmes les virements reçus, à la main ou avec le relevé de ta banque.
 - **Signature de l'exe** : Windows SmartScreen affiche un avertissement. La demande de certificat gratuit est prête, elle doit être faite par le propriétaire du dépôt ([docs/SIGNATURE.md](docs/SIGNATURE.md)).
 - **Google Play et application iPhone** : l'APK est joint aux releases, hors du magasin. Sur iPhone, le site s'installe sur l'écran d'accueil ; une application y demanderait un compte développeur Apple payant sans rien ajouter.
 - **Pilotes ASIO** : leur kit de développement est sous GPLv3, ce qui changerait la licence de l'exe. Le mode exclusif de WASAPI réserve déjà la carte et accepte des paquets de 128 échantillons.
@@ -49,9 +49,15 @@ npm run dev       # http://localhost:5173
 
 ## Héberger la communauté
 
-Le serveur (`apps/server`) sert aussi le site. Il lui faut Docker, ou Node 22.13 : base SQLite, fichiers sur le disque, aucun service extérieur obligatoire.
+Tout est en JavaScript et tient dans une commande, avec Node 22.13 ou plus récent :
 
-- Installation, HTTPS, sauvegardes, paiements, dépannage : **[docs/SERVEUR.md](docs/SERVEUR.md)**.
+```sh
+node server.js
+```
+
+Elle lance le site, les comptes, le HTTPS avec son certificat, les sauvegardes de nuit, et relance le serveur s'il tombe. Ailleurs que dans ce dépôt, `server.js` seul suffit : il va chercher le reste dans la dernière version. Base SQLite, fichiers sur le disque, aucun service extérieur obligatoire.
+
+- Installation, HTTPS, sauvegardes, virements, dépannage : **[docs/SERVEUR.md](docs/SERVEUR.md)**.
 - API : **[docs/API.md](docs/API.md)**.
 - Application Android, signature, Google Play : **[apps/android/README.md](apps/android/README.md)**.
 
@@ -88,6 +94,7 @@ Depuis Linux : installe `mingw-w64` et `nsis`, puis `sh apps/desktop/build-linux
 | `packages/audio-engine/src/banks.json` | découpage de ces fichiers : note, vélocité, variante, boucle, relâchement |
 | `apps/web/public/biblio` | banque de sons : paquets MP3, catalogue, sources |
 | `apps/web/public/modeles`, `compo.bin` | modèles d'IA : graphe de séparation, poids des accords, compositeur |
+| `server.js` | démarre le serveur |
 | `apps/server` | serveur : comptes, communauté, projets à plusieurs, Premium, administration |
 | `tools/` | fabrication des banques et des modèles à partir des fichiers d'origine |
 | `packages/audio-engine/src` | AudioWorklet, synchronisation du projet, rendu hors ligne, encodeurs |
@@ -130,7 +137,7 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 - `compo.ts` exécute les trois réseaux, `composer.ts` les relie au projet. Fabrication : [tools/compo](tools/compo/README.md).
 - `dj.ts` : platines, en Web Audio. `joue.ts` : lecteur et bibliothèque.
 - `net.ts`, `duo.ts`, `publier.ts` : liaison avec le serveur, projets à plusieurs, publication. `Premium.tsx` : formules, paiement, espace abonné. `Admin.tsx` : administration, chargée seulement pour l'équipe.
-- Côté serveur : `abo.mjs` (formules, droits, codes, paiements), `stripe.mjs`, `admin.mjs`, `db.mjs` (migrations), `outils.mjs` (sauvegarde). Un droit se vérifie toujours là, jamais dans l'interface.
+- Côté serveur : `abo.js` (formules, droits, codes, commandes), `virement.js` (IBAN, QR code), `admin.js`, `db.js` (migrations), `outils.js` (sauvegarde). Autour : `server.js`, `lance.js` (surveillance), `certificat.js` (HTTPS), `reglages.js`. Un droit se vérifie toujours là, jamais dans l'interface.
 - `pwa.ts` et `sw.js` : installation et hors connexion.
 
 ## Moteur natif et plugins
