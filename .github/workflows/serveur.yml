@@ -1,0 +1,46 @@
+name: Installation du serveur
+# Rejoue une vraie installation sur une machine neuve : HTTPS, compte, sauvegarde, mise à jour, restauration, panne.
+on:
+  workflow_dispatch: {}
+  push: { paths: ['apps/server/**', 'package-lock.json', '.dockerignore', '.github/workflows/serveur.yml'] }
+permissions: { contents: read }
+jobs:
+  installation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults: { run: { working-directory: apps/server, shell: bash } }
+    env: { NEWLABS_ESSAI: '1', U: 'https://localhost/api/v1' }
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck -S warning installer.sh nl && ./installer.sh verifie
+      - name: Un port déjà pris arrête tout, sans rien changer
+        run: |
+          python3 -m http.server 1507 >/dev/null 2>&1 & P=$!; sleep 1
+          if NEWLABS_PORT=1507 ./installer.sh --domaine localhost --admin chef; then exit 1; fi; kill $P; test ! -e .env
+      - name: Première installation, en HTTPS
+        run: |
+          ./installer.sh --domaine localhost --admin chef
+          curl -fsSk "$U/health" | tee /dev/stderr | grep -q '"ok":true'; ! curl -fsSk "$U/health" | grep -q ferme
+          curl -fsSk https://localhost/ | grep -q '<title>NewLabs'
+          curl -sk -o /dev/null -w '%{http_code}\n' http://localhost/ | grep -qE '^30[18]$'
+      - name: Dehors, le port 1506 est fermé
+        run: ip=$(hostname -I | cut -d' ' -f1); if curl -fsS -m 5 "http://$ip:1506/api/v1/health"; then exit 1; fi
+      - name: Compte administrateur
+        run: |
+          curl -fsSk "$U/auth/signup" -H 'content-type: application/json' -d '{"handle":"chef","name":"Chef","pass":"un-secret-pour-la-ci","age":true}' > /tmp/c.json
+          T=$(node -p 'JSON.parse(require("fs").readFileSync("/tmp/c.json")).token'); curl -fsSk "$U/admin/etat" -H "authorization: Bearer $T" | head -c 300
+      - name: Sauvegarde, puis mise à jour sans rien perdre
+        run: |
+          ./nl sauvegarde; ./nl verifie; ls -la sauvegardes; cp .env /tmp/avant; ./installer.sh; cmp .env /tmp/avant
+          curl -fsSk "$U/auth/login" -H 'content-type: application/json' -d '{"handle":"chef","pass":"un-secret-pour-la-ci"}' >/dev/null
+      - name: Restauration
+        run: |
+          curl -fsSk "$U/auth/signup" -H 'content-type: application/json' -d '{"handle":"apres","name":"Après","pass":"un-secret-pour-la-ci","age":true}' >/dev/null
+          ./nl restaure; for i in $(seq 1 30); do curl -fsSk "$U/health" >/dev/null 2>&1 && break; sleep 1; done
+          curl -fsSk "$U/users/chef" >/dev/null; test "$(curl -sk -o /dev/null -w '%{http_code}' "$U/users/apres")" = 404
+      - name: Une panne se répare toute seule
+        run: |
+          docker compose kill newlabs; ./nl veille; ./nl etat; cat veille.log
+          ./nl automatique; crontab -l; test "$(crontab -l | grep -c '# newlabs$')" = 2; ./nl automatique >/dev/null; test "$(crontab -l | grep -c '# newlabs$')" = 2
+      - if: failure()
+        run: docker compose --profile https logs --tail 80

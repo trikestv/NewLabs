@@ -6,3 +6,8 @@ playwright-report
 apps/desktop/src-tauri/gen
 release
 donnees
+
+apps/server/.env
+apps/server/sauvegardes
+apps/server/*.log
+captures-android

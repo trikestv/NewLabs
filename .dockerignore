@@ -1,0 +1,11 @@
+node_modules
+**/node_modules
+**/dist
+**/target
+.git
+publicite
+apps/desktop/src-tauri
+apps/android
+test-results
+apps/server/.env
+apps/server/sauvegardes
