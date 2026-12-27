@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fond">#08080C</color>
+    <color name="fond_icone">#0E0F1A</color>
+    <color name="violet">#7C5CFF</color>
+    <style name="NewLabs" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/demarrage</item>
+        <item name="android:statusBarColor">@color/fond</item>
+        <item name="android:navigationBarColor">@color/fond</item>
+        <item name="android:colorAccent">@color/violet</item>
+    </style>
+</resources>

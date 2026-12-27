@@ -1,0 +1,53 @@
+name: Application Android
+# Compile l'APK, l'essaie sur un émulateur, puis le remet au workflow de release. Une branche « essai-… » permet de l'essayer sans rien publier.
+on:
+  workflow_dispatch: {}
+  workflow_call: { secrets: { ANDROID_CLE: { required: false }, ANDROID_MDP: { required: false } } }
+  push: { branches: ['essai-*'], paths: ['apps/android/**', 'apps/web/**', 'packages/**', 'tools/essai-android.mjs', '.github/workflows/android.yml'] }
+permissions: { contents: read }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env: { NEWLABS_SERVER: '${{ vars.NEWLABS_SERVER }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm install --no-audit --no-fund && node tools/version.mjs --libre && npm run build:app
+      # La vraie clé n'existe que dans les secrets du dépôt. Sans elle, le fichier est signé avec la clé d'essai.
+      - if: env.CLE != ''
+        env: { CLE: '${{ secrets.ANDROID_CLE }}', MDP: '${{ secrets.ANDROID_MDP }}' }
+        run: |
+          echo "$CLE" | base64 -d > "$RUNNER_TEMP/newlabs.jks"
+          echo "NEWLABS_ANDROID_CLE=$RUNNER_TEMP/newlabs.jks" >> "$GITHUB_ENV"
+          echo "::add-mask::$MDP"; echo "NEWLABS_ANDROID_MDP=$MDP" >> "$GITHUB_ENV"
+      - run: ./gradlew --no-daemon lintRelease assembleRelease assembleDebug bundleRelease
+        working-directory: apps/android
+      - run: |
+          mkdir out; cp apps/android/app/build/outputs/apk/release/app-release.apk out/NewLabs-Android.apk; cp apps/android/app/build/outputs/bundle/release/app-release.aab out/NewLabs-Android.aab
+          "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs out/NewLabs-Android.apk | head -3; ls -la out
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: ESSAI_FLAGS='--disable-accelerated-2d-canvas --disable-gpu-rasterization' node tools/essai-android.mjs apps/android/app/build/outputs/apk/debug/app-debug.apk out/NewLabs-Android.apk
+      # Les captures, en petit, dans le journal : on les relit sans rien télécharger.
+      - if: always() && startsWith(github.ref_name, 'essai-')
+        run: sudo apt-get install -y -qq imagemagick >/dev/null; for f in captures-android/*.png; do echo "IMG $(basename "$f" .png) $(convert "$f" -resize 480x -quality 70 jpg:- | base64 -w0)"; done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: captures-android, path: captures-android, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: NewLabs-Android, path: out }
