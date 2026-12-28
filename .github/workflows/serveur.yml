@@ -61,7 +61,7 @@ jobs:
       - name: Service au démarrage de la machine
         working-directory: nl
         run: |
-          pkill -TERM -f '^node server.js$'; sleep 3; chmod o+x "$HOME" "$GITHUB_WORKSPACE"; echo '{ "admin": "chef", "port": 890 }' > config.json; sudo "$(which node)" server.js service
+          pkill -TERM -f '^node server.js$' || true; sleep 3; chmod o+x "$HOME" "$GITHUB_WORKSPACE"; echo '{ "admin": "chef", "port": 890 }' > config.json; sudo "$(which node)" server.js service
           for i in $(seq 1 30); do curl -fsS http://localhost:890/api/v1/health >/dev/null 2>&1 && break; sleep 1; done; curl -fsS http://localhost:890/api/v1/health; ps -o user= -C node | sort -u; sudo systemctl restart newlabs; sleep 4; curl -fsS http://localhost:890/api/v1/health >/dev/null; sudo systemctl stop newlabs; ! pgrep -f apps/server/src/main.js
       - if: failure()
         run: cat sortie.log panneau.log; docker logs acme --tail 40; sudo journalctl -u newlabs --no-pager -n 40
