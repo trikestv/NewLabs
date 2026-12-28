@@ -7,6 +7,7 @@ Studio de musique gratuit, en site web, en application Windows et en application
 ## Ce qui marche
 
 - **Enregistrement** : micro en 32 bits flottants, décompte, punch in/out, boucle tracée au clic droit sur la règle, une prise par passage, montage composite, mesure de latence, récupération après plantage.
+- **S'entendre en direct** : un bouton (ou `H`) renvoie sa voix dans le casque avec les effets de la piste armée. Elle passe par une copie de la piste qui n'attend ni les autres pistes ni le master, et l'autotune y travaille sans retard (0,1 ms au lieu de 28). La prise reste sans effet. Un larsen est coupé tout seul.
 - **Édition** : plusieurs pistes ou clips choisis à la fois, couper, étirer, transposer, inverser, fondus, automation de chaque réglage, annuler/rétablir (200 étapes), **historique des versions** du projet.
 - **Banque de sons** : 3 249 vrais sons CC0 (2 549 coups, 700 boucles calées sur des mesures entières), 18 packs par style, recherche, filtres, favoris, imports et packs personnels `.nlpack`.
 - **Instruments** : 62 sons et 12 batteries échantillonnés (CC0), un **synthé réglable** (2 oscillateurs sur ondes enregistrées, sub, bruit, filtre, LFO), un **arpégiateur**, sampler, éditeur de notes, clavier MIDI USB.

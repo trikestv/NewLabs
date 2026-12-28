@@ -15,6 +15,8 @@ export function audioParts(c: Clip, bpm: number) {
   const X = 0.012, k = bpm / 60;
   return c.comp.filter(s => s.to > c.off && s.from < c.off + c.dur).map(s => { const t = c.takes![s.take], a = Math.max(s.from, c.off), b = Math.min(s.to, c.off + c.dur), first = a <= c.off + 1e-6, last = b >= c.off + c.dur - 1e-6, x = first ? 0 : X / 2, y = last ? 0 : X / 2; return { sample: t.sample, start: c.start + (a - c.off - x) * k, off: Math.max(0, t.off + a - x), dur: Math.min(b - a + x + y, Math.max(0, t.dur - a + x)), fin: first ? c.fin : X, fout: last ? c.fout : X, ein: first ? fadeExp(c.cin) : 1, eout: last ? fadeExp(c.cout) : 1 }; });
 }
+/** Numéro de la copie de piste par laquelle on s'entend en direct (voir `AudioHost`). */
+export const VIF = 9001;
 export class Syncer {
   prev: Project | null = null;
   /** Ce que le moteur tient vraiment : la chaîne de chaque piste, et le plugin joué par une piste. Un plugin peut arriver après les autres effets, ou jamais. */
@@ -40,12 +42,12 @@ export class Syncer {
   private joueur(t: Track, neuf: boolean) { const n = t.synth && t.vsti ? this.vst('i' + t.id) : 0, w = this.joueurs.get(t.id) ?? 0; if (n && (n !== w || neuf)) { this.send(['@vsti', t.id, n]); this.joueurs.set(t.id, n); } else if (!n && w) { this.joueurs.delete(t.id); if (t.synth && !neuf) this.synthe(t); } }
   /** Des plugins viennent de s'ouvrir ou de se fermer. */
   plugins() { const p = this.prev; if (p) for (const t of [...p.tracks, p.master]) { if (t.fx.some(f => f.id === 'vst3')) { this.chain(t.id, t.fx); this.autos(t); } this.joueur(t, false); } }
-  mix(t: Track, mon: boolean) { this.send(['track_mix', t.id, dbg(t.vol), t.pan, t.mute ? 1 : 0, t.solo ? 1 : 0, mon ? 1 : 0, t.ab ? 1 : 0]); }
+  mix(t: Track, mon: boolean) { mon ||= t.id === VIF; this.send(['track_mix', t.id, dbg(t.vol), t.pan, t.mute ? 1 : 0, t.solo ? 1 : 0, mon ? 1 : 0, t.ab ? 1 : 0]); }
   apply(p: Project, monId = -1, prevMon = -1) {
     const o = this.prev, S = this.send; if (!o || o.bpm !== p.bpm) S(['set_bpm', p.bpm]); if (!o || o.sig !== p.sig) S(['set_sig', p.sig]); if (!this.dry && (!o || o.loop !== p.loop)) S(['set_loop', p.loop.on ? 1 : 0, p.loop.a, p.loop.b]);
     const ids = new Set(p.tracks.map(t => t.id)); o?.tracks.forEach(t => { if (!ids.has(t.id)) { S(['track_del', t.id]); this.poses.delete(t.id); this.joueurs.delete(t.id); } });
     for (const t of [...p.tracks, p.master]) {
-      const q = t.id === 0 ? o?.master : o?.tracks.find(x => x.id === t.id); if (!q && t.id !== 0) S(['track_add', t.id, t.kind === 'bus' ? 1 : 0]);
+      const q = t.id === 0 ? o?.master : o?.tracks.find(x => x.id === t.id); if (!q && t.id !== 0) S(['track_add', t.id, t.id === VIF ? 2 : t.kind === 'bus' ? 1 : 0]);
       const bpmCh = !o || o.bpm !== p.bpm, mon = t.id === monId, monCh = mon !== (t.id === prevMon); if (q === t && !bpmCh && !monCh) continue;
       const neuf = !!t.synth && (!q || q.synth?.patch !== t.synth.patch || q.kind !== t.kind); if (neuf && t.synth) { S(['inst_set', t.id, 1, t.synth.patch]); this.zones(t); }
       if (t.synth && (!q || q.synth !== t.synth)) this.inst.patches[t.synth.patch]?.p.forEach((d, i) => { const v = t.synth!.p[i] ?? d; if (!q || q.synth?.patch !== t.synth!.patch || (q.synth?.p[i] ?? d) !== v) S(['inst_param', t.id, i, v]); });

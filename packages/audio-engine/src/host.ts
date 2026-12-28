@@ -3,8 +3,8 @@ import { NLCore } from './core.js';
 import coreSrc from './core.js?raw';
 import tailSrc from './worklet-tail.js?raw';
 import wasmB64 from './dsp.wasm?b64';
-import { projectEnd, usedSamples, type Pcm, type Project } from '@newlabs/project-format';
-import { Syncer, type FxDef, type InstCat } from './sync.ts'; import { bankReady, failed, loadBank } from './banks.ts'; import { natAvance, natDispo, Natif, natRendu, type NatChoix } from './natif.ts';
+import { projectEnd, usedSamples, type Pcm, type Project, type Track } from '@newlabs/project-format';
+import { Syncer, VIF, type FxDef, type InstCat } from './sync.ts'; import { bankReady, failed, loadBank } from './banks.ts'; import { natAvance, natDispo, Natif, natRendu, type NatChoix } from './natif.ts';
 
 export const wasmBytes: Uint8Array = Uint8Array.from(atob(wasmB64), c => c.charCodeAt(0));
 export type RecChunk = { t: 'rec'; b: number; wrap: boolean; l: Float32Array; r: Float32Array | null };
@@ -21,6 +21,8 @@ export const FX: FxDef[] = probe.json('fx_catalog');
 export const INST: InstCat = probe.json('inst_catalog');
 /** Fiche commune à tous les plugins VST3 : ils portent leurs propres réglages. */
 export const VST3: FxDef = { id: 'vst3', cat: 'vst', fr: 'Plugin VST3', en: 'VST3 plugin', mix: 100, ps: [] };
+/** Effets trop lents pour s'entendre en chantant, et qui ne changent pas la voix : laissés de côté en direct, gardés sur la prise. */
+export const LENTS = ['denoise'];
 export const fxDef = (id: string) => (id === 'vst3' ? VST3 : FX.find(d => d.id === id));
 export const aPlugin = (p: Project) => [...p.tracks, p.master].some(t => t.vsti || t.fx.some(f => f.id === 'vst3' && f.vst));
 
@@ -47,9 +49,9 @@ export class AudioHost {
   }
   /** Plugins ouverts, tenus par `plugins.ts` : le numéro d'un plugin en direct, et de quoi en ouvrir une copie pour un export. */
   vst: (k: string) => number = () => 0; vstCopie: ((p: Project, sr: number) => Promise<{ num: (k: string) => number; fin: () => void }>) | null = null; onPret: (() => void) | null = null;
-  plugins() { this.sync?.plugins(); } place(tid: number, uid: string) { if (this.dehors) return this.proj?.tracks.find(t => t.id === tid)?.fx.findIndex(f => f.uid === uid) ?? -1; return this.sync?.place(tid, uid) ?? -1; }
-  private pret() { this.onPret?.(); this.sync = new Syncer(this.send, FX, INST, this.num, false, this.bank, k => (this.nat ? this.vst(k) : 0)); if (this.proj) { const p = this.proj; this.proj = null; this.apply(p); } }
-  private recv(d: any) { if (d.t === 'm') { this.meter = parseStats(d); this.onMeter.forEach(f => f(this.meter)); } else if (d.t === 'rec') this.onRec?.(d); else if (d.t === 'recend') { this.recEnd?.(); this.recEnd = null; } else if (d.t === 'ans') { this.asks.get(d.id)?.(d.v); this.asks.delete(d.id); } else if (d.t === 'perdu') this.onPanne?.(d.m, false); else if (d.t === 'microperdu') { this.micOuvert = false; this.onPanne?.(d.m, true); } }
+  plugins() { this.sync?.plugins(); if (this.monId >= 0 && this.sync && this.proj) this.pousse(this.proj); } place(tid: number, uid: string) { if (this.dehors) return this.proj?.tracks.find(t => t.id === tid)?.fx.findIndex(f => f.uid === uid) ?? -1; return this.sync?.place(tid, uid) ?? -1; }
+  private pret() { this.onPret?.(); this.monVu = -1; this.pousse_ = this.vif = null; this.sync = new Syncer(this.send, FX, INST, this.num, false, this.bank, k => (this.nat ? this.vst(k) : 0)); if (this.proj) { const p = this.proj; this.proj = null; this.apply(p); } }
+  private recv(d: any) { if (d.t === 'm') { this.meter = parseStats(d); /* la voix en direct se voit sur le niveau de sa piste */ const v = this.meter.tracks.get(VIF); if (v) { this.meter.tracks.delete(VIF); const m = this.vif && this.meter.tracks.get(this.vif.t.id); if (m) this.meter.tracks.set(this.vif!.t.id, [Math.max(m[0], v[0]), Math.max(m[1], v[1])]); } this.onMeter.forEach(f => f(this.meter)); } else if (d.t === 'rec') this.onRec?.(d); else if (d.t === 'recend') { this.recEnd?.(); this.recEnd = null; } else if (d.t === 'ans') { this.asks.get(d.id)?.(d.v); this.asks.delete(d.id); } else if (d.t === 'perdu') this.onPanne?.(d.m, false); else if (d.t === 'microperdu') { this.micOuvert = false; this.onPanne?.(d.m, true); } }
   /** Dans le plugin, le son est ailleurs : le projet part par là, et le moteur de la page ne démarre jamais. */
   dehors: ((p: Project) => void) | null = null;
   srDehors = 48000;
@@ -60,8 +62,22 @@ export class AudioHost {
   addPcm(id: string, p: Pcm) { this.pcm.set(id, p); }
   private ensure(p: Project) { for (const id of usedSamples(p)) this.load(id); }
   load(id: string) { const s = this.pcm.get(id); if (!s || this.loaded.has(id) || this.mode === 'off') return; this.loaded.add(id); this.send(['@smp', this.num(id), s.sr, s.ch]); }
-  apply(p: Project) { if (this.dehors) { this.proj = p; this.dehors(p); return; } if (this.proj === p && this.sync?.prev === p) return; this.proj = p; if (!this.sync) { for (const n of banksOf(p)) void loadBank(n); return; } this.ensure(p); this.sync.apply(p, this.monId, this.monId); }
-  setMonitor(id: number) { const o = this.monId; this.monId = id; if (this.sync && this.proj) this.sync.apply({ ...this.proj }, id, o); }
+  apply(p: Project) { if (this.dehors) { this.proj = p; this.dehors(p); return; } if (this.proj === p && this.pousse_ === p) return; this.proj = p; if (!this.sync) { for (const n of banksOf(p)) void loadBank(n); return; } this.ensure(p); this.pousse(p); }
+  // ── S'entendre en direct ──
+  // La voix du micro passe par une copie de la piste, avec ses effets, son volume et ses envois. Cette copie n'attend ni les autres pistes ni le master : elle sort tout de suite.
+  // Un plugin VST3 ne peut pas être dédoublé : s'il y en a un, c'est la vraie piste qui reçoit le micro, avec tout son retard.
+  private monGain = 0; private monVu = -1; private pousse_: Project | null = null; private vif: { t: Track; gain: number; d: Track } | null = null; private foc: [number, string | null] | null = null;
+  private pousse(p: Project) {
+    const t = this.monId < 0 ? undefined : p.tracks.find(x => x.id === this.monId), vst = !!this.nat && !!t?.fx.some(f => f.on && f.id === 'vst3' && this.vst(f.uid)), avant = this.vif; let q = p;
+    if (t && !vst) { if (this.vif?.t !== t || this.vif.gain !== this.monGain) this.vif = { t, gain: this.monGain, d: { ...t, id: VIF, vol: Math.min(24, t.vol + this.monGain), solo: false, clips: [], frozen: undefined, fx: t.fx.filter(f => f.on && f.id !== 'vst3' && !LENTS.includes(f.id)).map(f => ({ ...f, uid: f.uid + '~' })), autos: t.autos.map(a => (a.fx ? { ...a, fx: a.fx + '~' } : a)) } }; q = { ...p, tracks: [...p.tracks, this.vif.d] }; } else this.vif = null;
+    const m = vst ? t!.id : -1, o = this.monVu; this.monVu = m; this.pousse_ = p; this.sync!.apply(q, m, o); if (this.foc && this.vif?.d !== avant?.d) this.focus(...this.foc);
+  }
+  /** `id` : la piste où l'on s'entend, ou -1. `gain` : volume de sa propre voix, en dB, en plus de celui de la piste. */
+  setMonitor(id: number, gain = this.monGain) { if (this.monId === id && this.monGain === gain) return; this.monId = id; this.monGain = gain; if (this.sync && this.proj) this.pousse(this.proj); }
+  /** L'effet que la page dessine. Quand on s'entend en direct, c'est la voix du micro qui est montrée. */
+  focus(tid: number, uid: string | null) { this.foc = [tid, uid]; const v = uid && this.vif?.t.id === tid ? this.sync?.place(VIF, uid + '~') ?? -1 : -1; this.send(v >= 0 ? ['focus', VIF, v] : ['focus', tid, uid ? this.place(tid, uid) : -1]); }
+  /** Retard entre la bouche et le casque, en ms : la carte son d'un côté, les effets de l'autre. `complet` : tout le trajet du morceau, à cause d'un plugin VST3. */
+  async retard() { const e = this.monId < 0 ? 0 : await this.ask(this.vif ? ['track_lat', VIF] : ['latency']); return { carte: this.estLatency() * 1000, effets: ((e || 0) / this.sr) * 1000, complet: this.monId >= 0 && !this.vif }; }
   private bnum = new Map<string, number>(); private bids = 0; private pushing = new Set<string>();
   /** Numéro de la banque dans le moteur en direct ; déclenche son chargement si elle manque. */
   private bank = (n: string) => { const k = this.bnum.get(n); if (k) return { num: k, zones: bankReady(n)!.zones }; void this.push(n); return null; };
@@ -70,7 +86,7 @@ export class AudioHost {
   /** Attend que les instruments d'un projet soient dans le moteur, au plus `ms`. Répond tout de suite s'ils y sont déjà ou si leur téléchargement a échoué. */
   async ready(p: Project, ms = 10000) { const miss = () => [...banksOf(p)].some(n => !this.bnum.has(n) && !failed.has(n)), t0 = performance.now(); while (this.sync && miss() && performance.now() - t0 < ms) await new Promise(r => setTimeout(r, 20)); }
   /** Repart d'un moteur vide (changement de projet). */
-  reset() { this.send(['stop']); this.send(['panic_all']); const o = this.sync?.prev; o?.tracks.forEach(t => this.send(['track_del', t.id])); if (o) for (let i = o.master.fx.filter(f => fxDef(f.id)).length - 1; i >= 0; i--) this.send(['fx_remove', 0, i]); if (this.sync) this.sync = new Syncer(this.send, FX, INST, this.num, false, this.bank); this.send(['seek', 0]); this.proj = null; }
+  reset() { this.send(['stop']); this.send(['panic_all']); const o = this.sync?.prev; o?.tracks.forEach(t => this.send(['track_del', t.id])); if (o) for (let i = o.master.fx.filter(f => fxDef(f.id)).length - 1; i >= 0; i--) this.send(['fx_remove', 0, i]); if (this.sync) this.sync = new Syncer(this.send, FX, INST, this.num, false, this.bank, k => (this.nat ? this.vst(k) : 0)); this.monVu = -1; this.pousse_ = this.vif = null; this.send(['seek', 0]); this.proj = null; }
 
   // ── Entrée micro ──
   async openInput(o: { deviceId?: string; stereo?: boolean; raw?: boolean }) {

@@ -65,6 +65,8 @@ impl Song {
         let tune = tuning(&x); let cq = cqt(&x, tune); let n = cq.len() / NB; let bpm = analysis::bpm(s); Song { n, cq, lp: vec![0.0; n * NC], wt: vec![0.0; n], at: 0, gain, bpm, beats: beats(s, bpm), dur: s.len() as f32 / s.sr, tune } }
     /// Une fenêtre de 10 s de plus ; renvoie l'avancement de 0 à 1.
     pub fn step(&mut self, net: &Net) -> f32 { if self.at >= self.n { return 1.0; } let mut f = vec![(1e-6f32).ln(); T * NB]; let m = T.min(self.n - self.at); for i in 0..m * NB { f[i] = (self.cq[self.at * NB + i] + 1e-6).ln(); } if m < T { for v in &mut f[m * NB..] { *v = net.mean; } } let y = net.run(&f); for t in 0..m { let w = if self.at == 0 && t < T / 2 { 1.0 } else { 0.05 + (1.0 - ((t as f32 + 0.5) / (T / 2) as f32 - 1.0).abs()) }; for c in 0..NC { self.lp[(self.at + t) * NC + c] += y[t * NC + c] * w; } self.wt[self.at + t] += w; } if self.at + T >= self.n { self.at = self.n; for t in 0..self.n { let w = 1.0 / self.wt[t].max(1e-6); for c in 0..NC { self.lp[t * NC + c] *= w; } } return 1.0; } self.at += T / 2; self.at as f32 / self.n as f32 }
+    /// Scores du réseau, image par image (mesures de justesse).
+    pub fn scores(&self) -> &[f32] { &self.lp }
     /// Suite d'accords. `lv` : 0 majeur/mineur, 1 avec septièmes, 2 tout. `stay` : résistance au changement.
     pub fn read(&self, lv: u32, stay: f32) -> String {
         // Qualités : min maj dim aug min6 maj6 min7 minmaj7 maj7 7 dim7 hdim7 sus2 sus4

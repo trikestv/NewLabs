@@ -10,6 +10,8 @@ pub trait Fx {
     fn lat(&self) -> usize { 0 }
     /// true : l'effet travaille par blocs entiers de 128.
     fn full(&self) -> bool { false }
+    /// Voix en direct : l'effet renonce à ce qui demande d'attendre la suite du son.
+    fn direct(&mut self) {}
     /// Termine les calculs différés (réponses impulsionnelles) avant un export.
     fn ready(&mut self, _sr: f32) {}
     /// Réduction de gain en dB (compresseurs) ou notes détectée/corrigée (justesse).
@@ -154,12 +156,13 @@ impl Fx for Denoise {
 }
 
 // ───────────── Voix ─────────────
-struct Tune { det: Detector, ps: Psola, key: i32, scale: usize, speed: f32, force: f32, pres: bool, form: f32, robot: bool, excl: u16, trans: f32, corr: f32, tgt: f32, note: f32, hold: u32, v: bool }
-impl Tune { fn new(sr: f32) -> Self { Self { det: Detector::new(sr), ps: Psola::new(sr), key: 0, scale: 0, speed: 20.0, force: 100.0, pres: true, form: 0.0, robot: false, excl: 0, trans: 0.0, corr: 0.0, tgt: 0.0, note: 0.0, hold: 0, v: false } } }
+struct Tune { det: Detector, ps: Psola, vif: Option<Elastique>, key: i32, scale: usize, speed: f32, force: f32, pres: bool, form: f32, robot: bool, excl: u16, trans: f32, corr: f32, tgt: f32, note: f32, hold: u32, v: bool }
+impl Tune { /** En direct, sauf pour une voix transposée ou aux formants changés : là, il faut le traitement complet. */ fn vite(&self) -> bool { self.vif.is_some() && self.trans == 0.0 && self.form == 0.0 }
+    fn new(sr: f32) -> Self { Self { det: Detector::new(sr), ps: Psola::new(sr), vif: None, key: 0, scale: 0, speed: 20.0, force: 100.0, pres: true, form: 0.0, robot: false, excl: 0, trans: 0.0, corr: 0.0, tgt: 0.0, note: 0.0, hold: 0, v: false } } }
 impl Fx for Tune {
     fn set(&mut self, i: usize, v: f32) { match i { 0 => self.key = v as i32, 1 => self.scale = v as usize, 2 => self.speed = v, 3 => self.force = v, 4 => self.robot = v > 0.5, 5 => self.pres = v > 0.5, 6 => self.form = v, 7 => self.trans = v, _ => self.excl = v as u16 } }
     fn run(&mut self, l: &mut [f32], r: &mut [f32], c: &Ctx) {
-        let hop = c.sr * 0.005; let sp = if self.robot { 0.0 } else { self.speed }; let k = if sp < 1.0 { 0.0 } else { (-hop / (sp * 0.001 * c.sr)).exp() };
+        let vite = self.vite(); let hop = c.sr * 0.005; let sp = if self.robot { 0.0 } else { self.speed }; let k = if sp < 1.0 { 0.0 } else { (-hop / (sp * 0.001 * c.sr)).exp() };
         for i in 0..l.len() {
             let x = 0.5 * (l[i] + r[i]);
             if self.det.push(x) {
@@ -174,17 +177,18 @@ impl Fx for Tune {
                 } else { self.corr *= 0.9; }
             }
             let ratio = ((self.corr + self.trans) / 12.0).exp2(); let fm = (self.form / 12.0).exp2() * if self.pres { 1.0 } else { ratio };
-            let y = self.ps.run(x, self.det.f0, self.v, ratio, fm); l[i] = y; r[i] = y;
+            let y = match &mut self.vif { Some(e) if vite => e.run(x, self.det.f0, self.v, ratio), _ => self.ps.run(x, self.det.f0, self.v, ratio, fm) }; l[i] = y; r[i] = y;
         }
     }
-    fn lat(&self) -> usize { self.ps.lat }
+    fn lat(&self) -> usize { if self.vite() { 0 } else { self.ps.lat } }
+    fn direct(&mut self) { self.vif = Some(Elastique::new(self.det.sr())); }
     fn probe(&self) -> [f32; 2] { if self.v { [self.note, self.note + self.corr] } else { [0.0; 2] } }
 }
-struct Harmony { det: Detector, ps: [Psola; 3], iv: [i32; 3], lv: [f32; 3], key: i32, scale: usize, form: f32, width: f32, dry: [Delay; 2], rat: [f32; 3], v: bool }
+struct Harmony { det: Detector, ps: [Psola; 3], vif: bool, iv: [i32; 3], lv: [f32; 3], key: i32, scale: usize, form: f32, width: f32, dry: [Delay; 2], rat: [f32; 3], v: bool }
 impl Fx for Harmony {
     fn set(&mut self, i: usize, v: f32) { match i { 0 => self.key = v as i32, 1 => self.scale = v as usize, 2 | 4 | 6 => self.iv[(i - 2) / 2] = v.round() as i32, 3 | 5 | 7 => self.lv[(i - 3) / 2] = if v <= -39.5 { 0.0 } else { db(v) }, 8 => self.form = v, _ => self.width = v * 0.01 } }
     fn run(&mut self, l: &mut [f32], r: &mut [f32], _c: &Ctx) {
-        let fm = (self.form / 12.0).exp2(); let lat = self.ps[0].lat;
+        let fm = (self.form / 12.0).exp2(); let lat = self.lat(); /* en direct, la voix passe tout de suite et les chœurs suivent */
         for i in 0..l.len() { let x = 0.5 * (l[i] + r[i]);
             if self.det.push(x) { self.v = self.det.conf > 0.6 && self.det.level > 0.0008; if self.v { let n = 69.0 + 12.0 * (self.det.f0 / 440.0).log2(); let b = snap(n, self.key, self.scale, 0) as i32;
                 for v in 0..3 { let t = (degree(b, self.iv[v], self.key, self.scale) as f32 - n) / 12.0; self.rat[v] += 0.4 * (t.exp2() - self.rat[v]); } } }
@@ -193,7 +197,8 @@ impl Fx for Harmony {
             for v in 0..3 { let y = self.ps[v].run(x, self.det.f0, self.v, self.rat[v], fm) * self.lv[v]; let q = pan[v] * self.width; a += y * (1.0 - q.max(0.0)); b += y * (1.0 + q.min(0.0)); }
             l[i] = a; r[i] = b; }
     }
-    fn lat(&self) -> usize { self.ps[0].lat }
+    fn lat(&self) -> usize { if self.vif { 0 } else { self.ps[0].lat } }
+    fn direct(&mut self) { self.vif = true; }
 }
 struct Doubler { d: [Delay; 2], lfo: [Lfo; 2], t: f32, det: f32, wid: f32, lv: f32 }
 impl Fx for Doubler {
@@ -631,7 +636,7 @@ fn build() -> Vec<Def> {
 
     add("tune", "voice", "Correction de justesse", "Pitch correction", 100.0, vec![sel("key", "Tonalité", "Key", KEYS, 0.0), sel("scale", "Gamme", "Scale", SCALE_S, 0.0), p("speed", "Vitesse", "Speed", 0.0, 400.0, 20.0, "ms", LIN), p("force", "Force", "Amount", 0.0, 100.0, 100.0, "%", LIN), sel("mode", "Mode", "Mode", "Naturel|Robotique", 0.0), tog("pres", "Préserver les formants", "Preserve formants", 1.0), p("form", "Formants", "Formants", -12.0, 12.0, 0.0, "dt", LIN), p("trans", "Transposition", "Transpose", -12.0, 12.0, 0.0, "dt", LIN), p("excl", "Notes exclues", "Excluded notes", 0.0, 4095.0, 0.0, "12", MSK)], |s| Box::new(Tune::new(s)));
     add("harmony", "voice", "Harmoniseur", "Harmonizer", 100.0, vec![sel("key", "Tonalité", "Key", KEYS, 0.0), sel("scale", "Gamme", "Scale", SCALE_S, 1.0), p("i1", "Voix 1", "Voice 1", -9.0, 9.0, 2.0, "deg", LIN), p("l1", "Niveau 1", "Level 1", -40.0, 6.0, -6.0, "dB", LIN), p("i2", "Voix 2", "Voice 2", -9.0, 9.0, 4.0, "deg", LIN), p("l2", "Niveau 2", "Level 2", -40.0, 6.0, -8.0, "dB", LIN), p("i3", "Voix 3", "Voice 3", -9.0, 9.0, -7.0, "deg", LIN), p("l3", "Niveau 3", "Level 3", -40.0, 6.0, -40.0, "dB", LIN), p("form", "Formants", "Formants", -6.0, 6.0, 0.0, "dt", LIN), p("width", "Largeur", "Width", 0.0, 100.0, 70.0, "%", LIN)],
-        |s| Box::new(Harmony { det: Detector::new(s), ps: [Psola::new(s), Psola::new(s), Psola::new(s)], iv: [2, 4, -7], lv: [0.5, 0.4, 0.0], key: 0, scale: 1, form: 0.0, width: 0.7, dry: [Delay::new(4096), Delay::new(4096)], rat: [1.0; 3], v: false }));
+        |s| Box::new(Harmony { det: Detector::new(s), ps: [Psola::new(s), Psola::new(s), Psola::new(s)], vif: false, iv: [2, 4, -7], lv: [0.5, 0.4, 0.0], key: 0, scale: 1, form: 0.0, width: 0.7, dry: [Delay::new(4096), Delay::new(4096)], rat: [1.0; 3], v: false }));
     add("doubler", "voice", "Doubleur", "Doubler", 100.0, vec![p("time", "Écart", "Time", 5.0, 60.0, 18.0, "ms", LIN), p("detune", "Désaccord", "Detune", 0.0, 40.0, 9.0, "cents", LIN), p("width", "Largeur", "Width", 0.0, 100.0, 100.0, "%", LIN), p("level", "Niveau", "Level", -30.0, 6.0, -5.0, "dB", LIN)], |_| Box::new(Doubler { d: [Delay::new(16384), Delay::new(16384)], lfo: Default::default(), t: 18.0, det: 9.0, wid: 1.0, lv: 0.56 }));
     add("formant", "voice", "Formant", "Formant", 100.0, vec![p("form", "Formants", "Formants", -12.0, 12.0, 4.0, "dt", LIN), p("pitch", "Hauteur", "Pitch", -12.0, 12.0, 0.0, "dt", LIN)], |s| Box::new(Voicer { det: Detector::new(s), ps: Psola::new(s), robot: false, a: 4.0, b: 0.0, mix: 1.0, v: false }));
     add("robot", "voice", "Robot", "Robot", 100.0, vec![p("note", "Note", "Note", 36.0, 72.0, 48.0, "midi", LIN), p("form", "Formants", "Formants", -12.0, 12.0, 0.0, "dt", LIN), p("force", "Force", "Amount", 0.0, 100.0, 100.0, "%", LIN)], |s| Box::new(Voicer { det: Detector::new(s), ps: Psola::new(s), robot: true, a: 48.0, b: 0.0, mix: 1.0, v: false }));
@@ -714,7 +719,7 @@ fn build() -> Vec<Def> {
 }
 /// Réutilise un effet en n'exposant qu'une partie de ses réglages.
 struct Skip<T: Fx>(T, &'static [usize]);
-impl<T: Fx> Fx for Skip<T> { fn set(&mut self, i: usize, v: f32) { if let Some(k) = self.1.get(i) { self.0.set(*k, v) } } fn run(&mut self, l: &mut [f32], r: &mut [f32], c: &Ctx) { self.0.run(l, r, c) } fn lat(&self) -> usize { self.0.lat() } fn full(&self) -> bool { self.0.full() } fn ready(&mut self, sr: f32) { self.0.ready(sr) } fn probe(&self) -> [f32; 2] { self.0.probe() } }
+impl<T: Fx> Fx for Skip<T> { fn set(&mut self, i: usize, v: f32) { if let Some(k) = self.1.get(i) { self.0.set(*k, v) } } fn run(&mut self, l: &mut [f32], r: &mut [f32], c: &Ctx) { self.0.run(l, r, c) } fn lat(&self) -> usize { self.0.lat() } fn full(&self) -> bool { self.0.full() } fn ready(&mut self, sr: f32) { self.0.ready(sr) } fn direct(&mut self) { self.0.direct() } fn probe(&self) -> [f32; 2] { self.0.probe() } }
 
 // ───────────── Emplacement d'effet : lissage, dosage, bypass, latence ─────────────
 pub struct Slot { sr: f32, pub ty: usize, fx: Bx, tgt: [f32; MAXP], cur: [f32; MAXP], n: usize, pub mix: f32, mc: f32, pub on: bool, oc: f32, dry: [Delay; 2], pub sc: i32, dl: Vec<f32>, dr: Vec<f32>, k: f32, pub settled: bool }
@@ -727,6 +732,7 @@ impl Slot {
     /// Applique tout de suite les réglages (chargement de projet, export).
     pub fn snap(&mut self) { for i in 0..self.n { self.cur[i] = self.tgt[i]; self.fx.set(i, self.cur[i]); } self.mc = self.mix; self.oc = if self.on { 1.0 } else { 0.0 }; self.settled = true; self.fx.ready(self.sr); }
     pub fn lat(&self) -> usize { self.fx.lat() }
+    pub fn direct(&mut self) { self.fx.direct(); }
     pub fn probe(&self) -> [f32; 2] { self.fx.probe() }
     fn smooth(&mut self, k: f32) { if self.settled { return; } let ps = &catalog()[self.ty].ps; let mut all = true; for i in 0..self.n { if self.cur[i] != self.tgt[i] { let d = self.tgt[i] - self.cur[i]; let r = ps[i].max - ps[i].min; self.cur[i] = if ps[i].t >= SEL || d.abs() < r * 2e-4 { self.tgt[i] } else { all = false; self.cur[i] + d * k }; self.fx.set(i, self.cur[i]); } } self.settled = all; }
     pub fn run(&mut self, l: &mut [f32], r: &mut [f32], c: &Ctx) {

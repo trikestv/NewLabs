@@ -8,6 +8,7 @@ impl Detector {
         Self { sr, ds, lp: Biquad::new(Bq::Lp, 2200.0, 0.6, 0.0, sr), lp2: Biquad::new(Bq::Hp, 60.0, 0.7, 0.0, sr), buf: vec![0.0; 1024], w: 0, c: 0,
             hop: (sr * 0.005) as usize, d: vec![0.0; 220], f0: 0.0, conf: 0.0, level: 0.0, full: vec![0.0; 8192], fw: 0 }
     }
+    pub fn sr(&self) -> f32 { self.sr }
     /// Renvoie true quand une nouvelle estimation est disponible.
     pub fn push(&mut self, x: f32) -> bool {
         let y = self.lp2.run(self.lp.run(x, 0), 0);
@@ -82,6 +83,26 @@ impl Psola {
         }
         let oi = to as usize & self.mask; let y = self.out[oi]; self.out[oi] = 0.0;
         self.t += 1.0; y
+    }
+}
+
+/// Changement de hauteur pour s'entendre en direct : la voix est relue un peu plus vite ou plus lentement, et la lecture saute d'une période exacte quand elle rattrape le micro ou s'en éloigne trop.
+/// Le retard reste entre presque rien et une période de la voix, contre 32 ms pour `Psola`, qui garde mieux les formants et reste celui de la prise.
+pub struct Elastique { sr: f32, b: Vec<f32>, w: usize, d: f64, d2: f64, x: f32, dx: f32 }
+impl Elastique {
+    const MIN: f64 = 4.0;
+    pub fn new(sr: f32) -> Self { Self { sr, b: vec![0.0; 8192], w: 0, d: Self::MIN, d2: 0.0, x: 0.0, dx: 0.0 } }
+    #[inline] fn a(&self, k: usize) -> f32 { self.b[self.w.wrapping_sub(k) & 8191] }
+    #[inline] fn lit(&self, d: f64) -> f32 { let k = d.floor(); let f = (d - k) as f32; let k = k as usize; let (y0, y1, y2, y3) = (self.a(k.wrapping_sub(1)), self.a(k), self.a(k + 1), self.a(k + 2)); let c1 = 0.5 * (y2 - y0); let c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3; let c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2); ((c3 * f + c2) * f + c1) * f + y1 }
+    /// La période qui raccorde le mieux, autour de celle qui est annoncée.
+    fn cale(&self, d: f64, p: f64, sens: f64) -> f64 { let n = (p as usize).clamp(32, 480); let r = (p * 0.06).ceil().clamp(1.0, 24.0) as i64; let base = d.floor() as usize; let (mut m, mut o) = (f32::MAX, p); for j in -r..=r { let q = p.round() + j as f64; let v = base as f64 + sens * q; if v < 1.0 { continue; } let v = v as usize; let mut e = 0.0; let mut k = 0; while k < n { let z = self.a(base + k) - self.a(v + k); e += z * z; k += 2; } if e < m { m = e; o = q; } } o }
+    #[inline] pub fn run(&mut self, x: f32, f0: f32, voix: bool, ratio: f32) -> f32 {
+        self.w = (self.w + 1) & 8191; self.b[self.w] = x; let p = if voix { self.sr / f0.max(70.0) } else { self.sr * 0.005 } as f64; let v = if voix { 1.0 - ratio.clamp(0.5, 2.0) as f64 } else { 0.0 };
+        self.d = (self.d + v).max(1.0); if self.dx > 0.0 { self.d2 = (self.d2 + v).max(1.0); self.x += self.dx; if self.x >= 1.0 { self.d = self.d2; self.x = 0.0; self.dx = 0.0; } }
+        else { let f = (p * 0.5).clamp(self.sr as f64 * 0.0015, self.sr as f64 * 0.005); let bas = Self::MIN + f * (-v).max(0.0) + 1.0;
+            if self.d < bas && v < 0.0 { self.d2 = self.d + self.cale(self.d, p, 1.0); self.dx = 1.0 / f as f32; }
+            else if self.d > bas + p * 1.1 { let q = self.cale(self.d, p, -1.0); if self.d - q >= bas { self.d2 = self.d - q; self.dx = 1.0 / f as f32; } } }
+        let y = self.lit(self.d); if self.dx > 0.0 { let g = self.x * self.x * (3.0 - 2.0 * self.x); y + (self.lit(self.d2) - y) * g } else { y }
     }
 }
 

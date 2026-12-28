@@ -33,7 +33,7 @@ sample_new(id: usize, ch: usize, n: usize, sr: f32) { let k = e(); if k.smp.len(
 sample_ptr(id: usize, c: usize) -> *const f32 { match e().smp.get(id).and_then(|s| s.as_ref()) { Some(s) if c < s.ch.len() => s.ch[c].as_ptr(), _ => std::ptr::null() } }
 sample_len(id: usize) -> usize { e().smp.get(id).and_then(|s| s.as_ref()).map_or(0, |s| s.len()) } sample_ch(id: usize) -> usize { e().smp.get(id).and_then(|s| s.as_ref()).map_or(0, |s| s.ch.len()) } sample_free(id: usize) { if let Some(s) = e().smp.get_mut(id) { *s = None; } }
 // Pistes
-track_add(id: i32, bus: u32) { e().add_track(id, bus > 0) } track_del(id: i32) { if id != 0 { e().tracks.retain(|t| t.id != id) } }
+track_add(id: i32, k: u32) { let e = e(); e.add_track(id, k == 1); if k == 2 { if let Some(t) = e.track(id) { t.direct = true; } } } track_lat(id: i32) -> u32 { let e = e(); e.track(id).map_or(0, |t| t.retard() as u32) } track_del(id: i32) { if id != 0 { e().tracks.retain(|t| t.id != id) } }
 track_mix(id: i32, g: f32, pan: f32, mute: u32, solo: u32, mon: u32, ab: u32) { if let Some(t) = e().track(id) { t.gain = g; t.pan = pan; t.mute = mute > 0; t.solo = solo > 0; t.monitor = mon > 0; t.ab = ab > 0; } }
 sends_clear(id: i32) { if let Some(t) = e().track(id) { t.sends.clear() } } send_add(id: i32, bus: i32, g: f32) { if let Some(t) = e().track(id) { t.sends.push((bus, g)) } }
 clips_clear(id: i32) { if let Some(t) = e().track(id) { t.clips.clear() } }
@@ -55,7 +55,7 @@ zones_set(id: i32, bank: usize, n: usize) { let bk = e().banks.get(bank).cloned(
 pedal(id: i32, on: u32) { if let Some(t) = e().track(id) { if let Inst::Synth(s) = &mut t.inst { s.pedal(on > 0) } } }
 note_on(id: i32, n: u32, v: f32) { let k = e(); let sr = k.sr; if let Some(t) = k.track(id) { t.inst.on(n as u8, v, sr) } } note_off(id: i32, n: u32) { if let Some(t) = e().track(id) { t.inst.off(n as u8) } } panic_all() { for t in e().tracks.iter_mut() { t.inst.kill() } }
 // Effets
-fx_insert(id: i32, at: usize, ty: usize) { let k = e(); let sr = k.sr; if ty < fx::catalog().len() { if let Some(t) = k.track(id) { let at = at.min(t.slots.len()); t.slots.insert(at, fx::Slot::new(ty, sr)); } } }
+fx_insert(id: i32, at: usize, ty: usize) { let k = e(); let sr = k.sr; if ty < fx::catalog().len() { if let Some(t) = k.track(id) { let at = at.min(t.slots.len()); let mut s = fx::Slot::new(ty, sr); if t.direct { s.direct(); } t.slots.insert(at, s); } } }
 fx_remove(id: i32, at: usize) { if let Some(t) = e().track(id) { if at < t.slots.len() { t.slots.remove(at); } } } fx_move(id: i32, a: usize, b: usize) { if let Some(t) = e().track(id) { if a < t.slots.len() && b < t.slots.len() { let s = t.slots.remove(a); t.slots.insert(b, s); } } }
 fx_param(id: i32, at: usize, p: usize, v: f32) { if let Some(s) = e().track(id).and_then(|t| t.slots.get_mut(at)) { s.set(p, v) } } fx_state(id: i32, at: usize, on: u32, mix: f32, sc: i32) { if let Some(s) = e().track(id).and_then(|t| t.slots.get_mut(at)) { s.on = on > 0; s.mix = mix * 0.01; s.sc = sc; } }
 // Mesures
