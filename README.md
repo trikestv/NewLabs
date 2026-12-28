@@ -19,7 +19,7 @@ Studio de musique gratuit, en site web, en application Windows et en application
 - **Assistant** (touche `I`) : demandes en langage courant (« baisse la voix de 3 dB, ajoute de la réverbe »), analyse mesurée du mix et de la voix avec corrections en un clic. Un modèle de langage de ton choix (Ollama, LM Studio ou un service compatible, essayé avec Qwen3 4B) peut l'aider sur les phrases libres.
 - **Compositeur** : accords, mélodie, basse et batterie écrits par trois réseaux entraînés pour NewLabs, 21 styles, suite d'un clip existant, notes modifiables.
 - **Paroles** : syllabes, schéma de rimes, dictionnaire de rimes français et anglais, prompteur.
-- **Séparation IA** (4 ou 6 pistes) et **détection d'accords**, sur l'appareil, avec exports.
+- **Séparation IA** (voix et instrumental, 4 ou 6 pistes, deux qualités) et **détection d'accords** (écoute rapide ou précise), sur l'appareil, sur tous les cœurs, avec exports.
 - **Mastering** : 8 styles calés en LUFS.
 - **Lecteur** : bibliothèque, file d'attente, playlists, favoris, pochettes, commandes du clavier et du téléphone. **Platines** : deux morceaux calés sur les temps, égaliseur, filtre, écho, boucles, repères, enregistrement du mix.
 - **Communauté** (quand le serveur NewLabs est en ligne) : comptes, profils, publications, commentaires, abonnements, messages, groupes, défis et concours, offres de sons et de services, et **projets à plusieurs en direct**.
@@ -87,7 +87,7 @@ Depuis Linux : installe `mingw-w64` et `nsis`, puis `sh apps/desktop/build-linux
 
 ## Mettre le site en ligne
 
-`npm run build`, puis envoie `apps/web/dist` sur n'importe quel hébergeur statique (GitHub Pages, Cloudflare Pages, Netlify, Nginx). Le micro exige le HTTPS. Pour que la séparation utilise tous les cœurs du processeur quand il n'y a pas de carte graphique, l'hébergeur doit envoyer `Cross-Origin-Opener-Policy: same-origin` et `Cross-Origin-Embedder-Policy: require-corp` ; sans eux, tout marche mais plus lentement. Le bouton de téléchargement pointe vers la dernière release de ce dépôt ; pour une autre adresse, compile avec `NEWLABS_DOWNLOAD_URL=https://… npm run build`.
+`npm run build`, puis envoie `apps/web/dist` sur n'importe quel hébergeur statique (GitHub Pages, Cloudflare Pages, Netlify, Nginx). Le micro exige le HTTPS. Pour que la recherche de la guitare et du piano utilise tous les cœurs du processeur quand il n'y a pas de carte graphique, l'hébergeur doit envoyer `Cross-Origin-Opener-Policy: same-origin` et `Cross-Origin-Embedder-Policy: require-corp` ; sans eux, tout marche mais plus lentement. Le bouton de téléchargement pointe vers la dernière release de ce dépôt ; pour une autre adresse, compile avec `NEWLABS_DOWNLOAD_URL=https://… npm run build`.
 
 ## Architecture
 
@@ -164,10 +164,12 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 ## Outils IA
 
 - `Ia.tsx` : les deux pages. `ia.ts` : état et actions, qui continuent quand on change de page. La dernière séparation et la dernière liste d'accords sont gardées dans IndexedDB.
-- `sep.worker.ts` : télécharge et vérifie le modèle, puis le fait tourner avec ONNX Runtime Web sur la carte graphique (WebGPU), sinon sur le processeur. `separation.ts` : transformée de Fourier, fenêtres de 7,8 s qui se recouvrent, raccords, WAV et ZIP.
-- Mémoire : environ 540 Mo pour le modèle, puis 4 octets par échantillon et par piste. Le mode d'exécution « parallel » est voulu : sans lui, le moteur garde 1,8 Go.
-- `dsp/src/chords.rs` : spectre, accordage, temps et réseau BTC. `accords.worker.ts` l'appelle, `theorie.ts` écrit les noms, les notes et la tonalité, `exportAccords.ts` fabrique le PDF, le texte et le MIDI, `lecteur.ts` joue les pistes ensemble.
-- Refaire les modèles : `tools/build_stems.py`, `tools/build_chords.py`. `tools/build_jouet.py` fabrique le petit réseau des tests.
+- Séparation, étape 1 (voix, batterie, basse, reste) : réseau SCNet réécrit en Rust, `dsp/src/separe.rs`, et son produit de matrices, `calcul.rs`. `pistes.ts` découpe le morceau en fenêtres de 11 s et les répartit sur plusieurs fils (`pistes.worker.ts`). Dans l'appli Windows, `packages/natif/src/separe.rs` fait le même travail en natif, avec les instructions AVX2. Le reste est calculé par différence : les pistes additionnées redonnent le morceau.
+- Deux modèles : le petit est dans l'application (`public/modeles/pistes-4.bin`, 10 Mo) ; le grand (`modeles/pistes-grand-1.bin`, 41 Mo) est lu sur la branche `main` de ce dépôt à la demande, vérifié par son empreinte, puis gardé. Un nouveau modèle prend un nouveau nom de fichier.
+- Séparation, étape 2 (guitare et piano, mode 6 pistes) : `sep.worker.ts` télécharge et vérifie HTDemucs, puis le fait tourner avec ONNX Runtime Web sur la carte graphique (WebGPU), sinon sur le processeur. Il repère la guitare et le piano dans le morceau ; `partage` (`separation.ts`) leur donne ensuite leur part du reste.
+- Mémoire : 300 Mo par fil à l'étape 1 (le double avec le grand modèle), environ 540 Mo pour HTDemucs, puis 4 octets par échantillon et par piste. Le mode d'exécution « parallel » est voulu : sans lui, le moteur garde 1,8 Go.
+- `dsp/src/chords.rs` : spectres, accordage, temps, réseau BTC ; `reseau.rs` : second réseau, en deux exemplaires. Leurs avis sont réunis par demi-temps, puis chaque tour de boucle profite des autres, et la tonalité départage les cas serrés. `accords.ts` répartit l'écoute sur plusieurs fils (`accords.worker.ts`). L'écoute « Précise » retire d'abord la voix et la batterie avec l'étape 1 de la séparation. `ia.ts` pilote le tout, `theorie.ts` écrit les noms, les notes et la tonalité, `exportAccords.ts` fabrique le PDF, le texte et le MIDI, `lecteur.ts` joue les pistes ensemble.
+- Refaire les modèles : `tools/build_scnet.py`, `tools/build_stems.py`, `tools/build_chords.py`. `tests/e2e/jouet.ts` et `tools/build_jouet.py` fabriquent les petits réseaux des tests.
 
 ## Instruments
 

@@ -1,12 +1,14 @@
 //! Interface C appelée par l'AudioWorklet et le rendu hors ligne.
 use crate::{analysis, engine::*, fx, inst::*, dsp::*, pitch::Detector}; use std::rc::Rc;
 /// Tout l'état d'un moteur. Un par fil : dans l'application Windows, la lecture et l'export tournent chacun sur le leur sans se gêner. En WebAssembly il n'y a qu'un fil, donc un seul moteur, comme avant.
-struct Etat { e: Option<Engine>, res: Vec<f32>, txt: Vec<u8>, buf: Vec<f64>, net: Option<crate::chords::Net>, song: Option<crate::chords::Song> }
-thread_local! { static G: std::cell::UnsafeCell<Etat> = const { std::cell::UnsafeCell::new(Etat { e: None, res: Vec::new(), txt: Vec::new(), buf: Vec::new(), net: None, song: None }) }; }
+struct Etat { e: Option<Engine>, res: Vec<f32>, txt: Vec<u8>, buf: Vec<f64>, net: Option<crate::chords::Nets>, song: Option<crate::chords::Song>, scn: Option<crate::separe::Scn>, passe: Option<crate::separe::Passe> }
+thread_local! { static G: std::cell::UnsafeCell<Etat> = const { std::cell::UnsafeCell::new(Etat { e: None, res: Vec::new(), txt: Vec::new(), buf: Vec::new(), net: None, song: None, scn: None, passe: None }) }; }
 // Chaque fonction ci-dessous est appelée seule, jamais depuis une autre pendant qu'elle tient l'état.
 fn g() -> &'static mut Etat { G.with(|c| unsafe { &mut *c.get() }) }
 pub fn e() -> &'static mut Engine { g().e.get_or_insert_with(|| Engine::new(48000.0)) }
 fn res(v: Vec<f32>) -> usize { let n = v.len(); g().res = v; n } fn txt(v: Vec<u8>) -> usize { g().txt = v; g().txt.len() } fn buf() -> &'static mut Vec<f64> { &mut g().buf }
+/// Nombres posés par la page dans le tampon de texte.
+fn recu(t: &[u8]) -> Vec<f32> { t.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect() }
 /// Libère le moteur de ce fil.
 pub fn oublie() { let e = g().e.take(); drop(e); }
 /// Résultats lus directement par l'application Windows, sans passer par un pointeur.
@@ -73,10 +75,17 @@ an_bpm(id: usize) -> f32 { smp(id).map_or(0.0, |s| analysis::bpm(&s)) } an_key(i
 an_loud(id: usize) -> f32 { smp(id).map_or(-70.0, |s| { let mut l = analysis::Lufs::new(s.sr); l.run(&s.ch[0], s.ch.get(1).unwrap_or(&s.ch[0])); l.gated() }) }
 an_stretch(id: usize, dst: usize, ratio: f32, semi: f32) { if let Some(s) = smp(id) { let o = analysis::stretch(&s, ratio, semi); let k = e(); if k.smp.len() <= dst { k.smp.resize_with(dst + 1, || None); } k.smp[dst] = Some(Rc::new(o)); } } an_flac(id: usize, bits: u32) -> usize { txt(smp(id).map_or(vec![], |s| analysis::flac(&s, bits))) }
 // Accords : charger les poids, préparer le morceau, avancer par fenêtres, lire le résultat.
+// Séparation : `sep_ouvre` lit une fenêtre (gauche puis droite) dans le tampon de texte, `sep_avance` la fait progresser d'une étape et rend, à la dernière, la taille des 4 pistes en 16 bits à demi-niveau.
+sep_load() -> u32 { let g = g(); g.scn = crate::separe::Scn::new(&g.txt); g.txt = Vec::new(); g.scn.is_some() as u32 }
+sep_ouvre() -> u32 { let g = g(); let x = recu(&g.txt); g.txt = Vec::new(); let n = crate::separe::FEN; g.passe = match &g.scn { Some(s) if x.len() == 2 * n => Some(s.ouvre(&x[..n], &x[n..])), _ => None }; g.passe.is_some() as u32 }
+sep_avance() -> usize { let g = g(); let y = match (&g.scn, &mut g.passe) { (Some(s), Some(p)) => s.avance(p), _ => None }; match y { Some(y) => { g.passe = None; txt(y.iter().flat_map(|v| ((v * 16384.0).round() as i16).to_le_bytes()).collect()) } None => 0 } }
 ch_ptr(n: usize) -> *mut u8 { let g = g(); g.txt = vec![0; n]; g.txt.as_mut_ptr() }
-ch_load() -> u32 { let g = g(); g.net = crate::chords::Net::new(&g.txt); g.txt = Vec::new(); g.net.is_some() as u32 }
-ch_begin(id: usize) -> u32 { let s = smp(id).map(|s| crate::chords::Song::new(&s)); g().song = s; g().song.is_some() as u32 }
-ch_step() -> f32 { let g = g(); match (&g.net, &mut g.song) { (Some(n), Some(s)) => s.step(n), _ => -1.0 } }
+ch_load() -> u32 { let g = g(); g.net = crate::chords::Nets::new(&g.txt); g.txt = Vec::new(); g.net.is_some() as u32 }
+// L'écoute se découpe en passages indépendants : `ch_feat` donne ce qu'un réseau doit écouter, `ch_calc` calcule sa réponse (sur n'importe quel fil), `ch_put` la range.
+ch_begin(id: usize) -> u32 { let ex = g().net.as_ref().map_or(0, |n| n.seconds()); let s = smp(id).map(|s| crate::chords::Song::new(&s, ex)); g().song = s; g().song.as_ref().map_or(0, |s| s.tours() as u32) }
+ch_net(i: usize) -> u32 { g().song.as_ref().map_or(0, |s| s.feat(i).0 as u32) } ch_feat(i: usize) -> usize { match &g().song { Some(s) => res(s.feat(i).1), _ => 0 } }
+ch_calc(k: usize) -> usize { let g = g(); let x = recu(&g.txt); match &g.net { Some(n) => res(n.run(k, &x)), _ => 0 } }
+ch_put(i: usize) { let g = g(); let y = recu(&g.txt); if let Some(s) = &mut g.song { s.put(i, &y); } }
 ch_read(lv: u32, stay: f32) -> usize { match &g().song { Some(s) => txt(s.read(lv, stay).into_bytes()), _ => 0 } }
 // Remplace les temps trouvés par ceux du morceau complet (utile pour une piste séparée, qui n'a pas de batterie).
 ch_beats(n: usize, bpm: f32) { let b: Vec<f32> = buf()[..n].iter().map(|v| *v as f32).collect(); if let Some(s) = &mut g().song { s.beats = b; s.bpm = bpm; } }

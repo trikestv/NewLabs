@@ -1,5 +1,5 @@
 //! Détection d'accords : suites connues, jouées avec un son riche en harmoniques et une batterie de bruit.
-use newlabs_dsp::{chords::{Net, Song}, dsp::Rng, inst::Sample};
+use newlabs_dsp::{chords::{Nets, Song}, dsp::Rng, inst::Sample};
 const Q: [&str; 14] = ["min", "maj", "dim", "aug", "min6", "maj6", "min7", "minmaj7", "maj7", "7", "dim7", "hdim7", "sus2", "sus4"];
 fn iv(q: &str) -> &'static [i32] { match q { "min" => &[0, 3, 7], "maj" => &[0, 4, 7], "dim" => &[0, 3, 6], "min7" => &[0, 3, 7, 10], "maj7" => &[0, 4, 7, 11], "7" => &[0, 4, 7, 10], "sus4" => &[0, 5, 7], _ => unreachable!() } }
 /// `cents` : désaccord de l'instrument ; `sr` : fréquence du fichier.
@@ -11,7 +11,7 @@ fn joue(suite: &[(i32, &str)], bpm: f32, cents: f32, sr: f32, bruit: f32) -> Sam
     Sample { sr, ch: vec![y] }
 }
 fn lit(s: &Sample, lv: u32) -> (f32, f32, Vec<(f32, f32, i32, usize)>) {
-    let net = Net::new(&std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../apps/web/public/modeles/accords.bin")).unwrap()).expect("modèle illisible"); let mut g = Song::new(s); while g.step(&net) < 1.0 {} let j = g.read(lv, 4.0);
+    let net = Nets::new(&std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../apps/web/public/modeles/accords-2.bin")).unwrap()).expect("modèle illisible"); let mut g = Song::new(s, net.seconds()); while g.step(&net) < 1.0 {} let j = g.read(lv, 1.0);
     let f = |o: &str, k: &str| -> f32 { let i = o.find(&format!("\"{k}\":")).unwrap() + k.len() + 3; o[i..].split([',', '}', ']']).next().unwrap().parse().unwrap() };
     let c = j[j.find("\"chords\":[").unwrap() + 10..].split("{").skip(1).map(|o| (f(o, "a"), f(o, "b"), f(o, "r") as i32, f(o, "q") as usize)).collect(); (g.bpm, g.tune, c)
 }

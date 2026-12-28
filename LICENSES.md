@@ -55,18 +55,21 @@ Les sons de synthé sont des prises, note par note, de synthétiseurs logiciels 
 
 | Modèle | Usage | Origine | Licence |
 | --- | --- | --- | --- |
-| HTDemucs 6 pistes (`htdemucs_6s`) | séparation d'un morceau | Meta, `github.com/facebookresearch/demucs`. Export ONNX : StemSplit, `huggingface.co/StemSplitio/htdemucs-6s-onnx` | MIT |
+| SCNet, petit et grand | séparation : voix, batterie, basse, reste | starrytong, « SCNet: Sparse Compression Network for Music Source Separation », `github.com/starrytong/SCNet`. Poids repris dans `github.com/ZFTurbo/Music-Source-Separation-Training` (MIT), versions v.1.0.6 et v1.0.9 | MIT |
+| HTDemucs 6 pistes (`htdemucs_6s`) | séparation : guitare et piano | Meta, `github.com/facebookresearch/demucs`. Export ONNX : StemSplit, `huggingface.co/StemSplitio/htdemucs-6s-onnx` | MIT |
 | Compositeur NewLabs (`compo.bin`) | accords, mélodie, basse, batterie | entraîné pour NewLabs, recette dans `tools/compo` | CC0 1.0 |
 | BTC, vocabulaire large | détection d'accords | Jonggwon Park et al., ISMIR 2019, `github.com/jayg996/BTC-ISMIR19` | MIT |
+| Large-Vocabulary Chord Recognition, réseaux s0 et s4 | détection d'accords | Junyan Jiang et al. (Music X Lab), ISMIR 2019, `github.com/music-x-lab/ISMIR2019-Large-Vocabulary-Chord-Recognition`, poids pris dans le paquet PyPI `lv-chordia` 1.1.0 | MIT |
 
-- `apps/web/public/modeles/pistes.onnx` est le graphe HTDemucs allégé par `tools/build_stems.py`. Les poids ne sont pas dans ce dépôt : l'application les télécharge depuis Hugging Face à la première séparation, puis vérifie leur empreinte SHA-256 (`pistes.json`).
-- `apps/web/public/modeles/accords.bin` contient les poids de BTC convertis par `tools/build_chords.py`. Le calcul est réécrit en Rust dans `dsp/src/chords.rs`.
+- `apps/web/public/modeles/pistes.onnx` est le graphe HTDemucs allégé par `tools/build_stems.py`. Les poids ne sont pas dans ce dépôt : l'application les télécharge depuis Hugging Face la première fois qu'on demande la guitare et le piano, puis vérifie leur empreinte SHA-256 (`pistes.json`).
+- `apps/web/public/modeles/pistes-4.bin` (petit SCNet) et `modeles/pistes-grand-1.bin` (grand SCNet, téléchargé à la demande) contiennent les poids d'origine convertis par `tools/build_scnet.py`. Le calcul est réécrit en Rust dans `dsp/src/separe.rs`. Le dépôt SCNet est sous licence MIT ; la notice du paquet npm `@audio/neural-separate`, qui redistribue les mêmes poids, indique que l'auteur l'a confirmé pour les poids (`github.com/starrytong/SCNet/issues/35`).
+- `apps/web/public/modeles/accords-2.bin` contient les poids des deux modèles d'accords convertis par `tools/build_chords.py`. Le calcul est réécrit en Rust dans `dsp/src/chords.rs` et `dsp/src/reseau.rs`.
 - Le compositeur a appris sur deux jeux publics. **PDMX** (Phillip Long, Zachary Novack, Taylor Berg-Kirkpatrick, Julian McAuley) : seules les partitions marquées domaine public ou CC0 ont servi. **E-GMD** (Expanded Groove MIDI Dataset, Lee Callender, Curtis Hawthorne, Jesse Engel, Google Magenta), licence CC BY 4.0. Ni les partitions ni les prises ne sont redistribuées.
 - Le tri automatique de la banque de sons a utilisé CLAP (LAION, export ONNX `Xenova/clap-htsat-unfused`), un outil de fabrication qui n'est pas distribué.
 - Un modèle de langage branché à l'assistant n'est pas fourni : sa licence et ses conditions sont celles que choisit l'utilisateur.
 - Meta publie le code et les poids de Demucs dans un dépôt sous licence MIT, sans licence séparée pour les poids. Les morceaux d'entraînement ne sont pas redistribués.
 
-Texte de la licence MIT, valable pour ces deux modèles, avec leurs mentions : « Copyright (c) Meta Platforms, Inc. and affiliates. » (Demucs) et « Copyright (c) 2019 Jonggwon Park » (BTC).
+Texte de la licence MIT, valable pour ces modèles, avec leurs mentions : « Copyright (c) Meta Platforms, Inc. and affiliates. » (Demucs), « Copyright (c) 2024 starrytong » (SCNet), « Copyright (c) 2019 Jonggwon Park » (BTC) et « Copyright (c) 2023 Music X Lab » (accords, second modèle).
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 >

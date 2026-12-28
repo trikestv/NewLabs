@@ -1,0 +1,17 @@
+import type { Page } from '@playwright/test'; import fs from 'node:fs'; import path from 'node:path';
+const F = path.resolve(import.meta.dirname, '../fixtures'), R = (n: string) => fs.readFileSync(path.join(F, n));
+/** Parts du morceau que rend le réseau d'essai : batterie, basse, reste, voix. */
+export const PARTS = [0.2, 0.3, 0.1, 0.4];
+/** Petit réseau au format de `pistes-4.bin`, réglé pour multiplier le morceau par des nombres connus (sous 3,8 kHz ; il se tait au-dessus). Tous les autres poids sont nuls. */
+export function petitReseau() {
+  const d = [4, 8, 8, 8], out: Buffer[] = [], fl = (v: Float32Array | number) => out.push(Buffer.from((typeof v === 'number' ? new Float32Array(v) : v).buffer)), mat = (m: number, k: number, w: Record<string, number> = {}) => { const e = new Float32Array(m).fill(1 / 127), q = new Int8Array(m * k); for (const [a, v] of Object.entries(w)) { const [i, j] = a.split(',').map(Number); e[i] = Math.max(e[i], Math.abs(v) / 127); } for (const [a, v] of Object.entries(w)) { const [i, j] = a.split(',').map(Number); e[i] = Math.max(...Object.entries(w).filter(([b]) => +b.split(',')[0] === i).map(([, x]) => Math.abs(x))) / 127; q[i * k + j] = Math.round(v / e[i]); } fl(e); out.push(Buffer.from(q.buffer)); };
+  const aller: Record<string, number> = {}, passe: Record<string, number> = {}, retour: Record<string, number> = {}, V = [3, 4, 16];
+  // Chaque canal passe deux fois, à l'endroit et à l'envers : gelu(x) - gelu(-x) = x, donc rien n'est déformé.
+  for (let c = 0; c < 4; c++) { aller[`${2 * c},${4 + c}`] = 1; aller[`${2 * c + 1},${4 + c}`] = -1; for (let s = 0; s < 4; s++) { retour[`${16 + s * 4 + c},${2 * c}`] = PARTS[s]; retour[`${16 + s * 4 + c},${2 * c + 1}`] = -PARTS[s]; } } for (let c = 0; c < 8; c++) passe[`${c},${4 * 8 + c}`] = 1;
+  for (let i = 0; i < 3; i++) { const a = d[i], c = d[i + 1], h = c / 4; V.forEach((k, b) => { mat(c, k * a, i || b ? {} : aller); fl(c); }); for (let b = 0; b < 3; b++) for (let j = 0; j < 3 - b; j++) { fl(c); fl(c); mat(2 * h, 3 * c); fl(2 * h); fl(3 * h); fl(h); fl(h); fl(h); mat(c, h); fl(c); } mat(c, 9 * c); fl(c); }
+  for (let i = 0; i < 6; i++) { const c = d[3] * (1 + (i % 2)); for (let v = 0; v < 2; v++) { fl(c); fl(c); for (let s = 0; s < 2; s++) { mat(4 * c, 2 * c); fl(4 * c); } mat(c, 2 * c); fl(c); } }
+  for (let i = 2; i >= 0; i--) { const c = d[i + 1], o = i ? d[i] : 16; mat(2 * c, 9 * c, i ? {} : passe); fl(Float32Array.from({ length: 2 * c }, (_, k) => (k >= c ? 40 : 0))); V.forEach((k, b) => { mat(k * o, c, i || b ? {} : retour); fl(o); }); }
+  const corps = Buffer.concat(out), t = Buffer.alloc(36); t.write('SCN1'); [...d, 175, 392, 36 + corps.length, 0].forEach((v, i) => t.writeUInt32LE(v, 4 + i * 4)); return Buffer.concat([t, corps]);
+}
+/** Remplace les modèles de séparation par des réseaux d'essai aux effets connus. `net` : le téléchargement de celui de la guitare et du piano aboutit. */
+export async function toy(p: Page, net = true) { const petit = petitReseau(); await p.route('**/modeles/pistes-4.bin', r => r.fulfill({ body: petit, contentType: 'application/octet-stream' })); await p.route('**/modeles/pistes.json', r => r.fulfill({ body: R('jouet.json'), contentType: 'application/json' })); await p.route('**/modeles/pistes.onnx', r => r.fulfill({ body: R('jouet.onnx'), contentType: 'application/octet-stream' })); await p.route('https://huggingface.co/**', r => (net ? r.fulfill({ body: R('jouet.poids'), headers: { 'access-control-allow-origin': '*' } }) : r.abort())); }
