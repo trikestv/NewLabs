@@ -1,6 +1,6 @@
 # Lancer le serveur NewLabs, pas à pas
 
-Le serveur garde les comptes, les photos, les projets partagés, Découverte et les projets à plusieurs. Sans lui, le studio marche, mais le bouton **Connexion** répond « Le serveur NewLabs ne répond pas ».
+Le serveur garde les comptes, les photos, les projets partagés, Découverte et les projets à plusieurs. Sans lui, le studio marche, mais le bouton **Connexion** répond « Connexion impossible pour l'instant ».
 
 Tu n'as besoin **ni de nom de domaine, ni de HTTPS, ni de certificat, ni de DuckDNS**. L'application appelle `http://193.160.130.52:1506` et chiffre elle-même tout ce qui part. Il n'y a rien à régler.
 
@@ -137,8 +137,8 @@ sudo node server.js service    # démarre tout seul avec la machine
 | `Plus de place sur le disque` | Il faut 800 Mo libres pendant l'installation. Supprime `.ancien` ou agrandis le disque. |
 | `La liste des versions ne répond pas` | L'hébergeur bloque GitHub ou son quota est dépassé. Réessaie dans une heure, ou déballe `NewLabs-Serveur.zip` dans le dossier. |
 | `Le port 1506 est déjà pris par un autre programme` | Un autre serveur tourne encore : **Stop**, attends dix secondes, **Start**. |
-| L'application dit « Le serveur NewLabs ne répond pas » | Le site s'ouvre-t-il dans ton navigateur ? Si oui, mets l'application à jour (4.1.0 ou plus). Si non, le serveur est arrêté. |
-| L'application dit que le serveur a changé | Le dossier `donnees` a été effacé ou remplacé. Les comptes d'avant y étaient : remets une copie, ou recrée les comptes. |
+| L'application dit « Connexion impossible pour l'instant » | Le site s'ouvre-t-il dans ton navigateur ? Si oui, mets l'application à jour (4.1.0 ou plus). Si non, le serveur est arrêté. |
+| L'application dit « Les comptes NewLabs ont été réinstallés » | Le dossier `donnees` a été effacé ou remplacé. Les comptes d'avant y étaient : remets une copie, ou recrée les comptes. |
 
 Le journal complet est dans le dossier `journal`, un fichier par jour.
 

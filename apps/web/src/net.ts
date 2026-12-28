@@ -23,7 +23,7 @@ let once: Promise<void> | null = null, tick: any = 0;
  * « absent » : aucun serveur n'est prévu, la communauté n'apparaît nulle part. « panne » : il est prévu mais ne répond pas, on réessaie tout seul.
  */
 export const connect = () => (once ??= (async () => {
-  if (g().st === 'non') set({ st: 'cherche', connu: await db.get('compte').catch(() => null) ?? null }); const seen = await db.get('serveur').catch(() => null) as { url: string } | null, here = /^https?:$/.test(location.protocol) && !A.isApp() && !window.claude && !host.dehors ? location.origin : '', L = [...new Set([here, SERVER])].filter(Boolean); if (seen && L.includes(seen.url)) set({ vu: true });
+  if (g().st === 'non') set({ st: 'cherche', connu: await db.get('compte').catch(() => null) ?? null }); const seen = await db.get('serveur').catch(() => null) as { url: string } | null, here = /^https?:$/.test(location.protocol) && !A.isApp() && location.hostname !== 'appassets.androidplatform.net' /* la copie du site dans l'APK : personne n'y répond */ && !window.claude && !host.dehors ? location.origin : '', L = [...new Set([here, SERVER])].filter(Boolean); if (seen && L.includes(seen.url)) set({ vu: true });
   for (const u of L) { const h = await probe(u); if (h) { await db.set('serveur', { url: u }).catch(() => {}); await enter(u, h, u === here); return; } }
   const prevu = SERVER || (seen && L.includes(seen.url) ? seen.url : ''); set(prevu ? { st: 'panne', url: prevu } : { st: 'absent', url: '', vu: false }); once = null; clearTimeout(tick); if (prevu) tick = setTimeout(() => void connect(), 60e3);
 })());

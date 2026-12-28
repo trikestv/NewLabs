@@ -160,8 +160,8 @@ Une commande sans nouvelles s'efface après 7 jours, un virement annoncé après
 | « Il manque des fichiers du programme » | un `server.js` d'avant la 3.7 : remplace-le par celui de la dernière version, il reprend le reste |
 | « Plus de place sur le disque » | agrandis le disque du serveur, ou efface `.ancien` (la version d'avant) |
 | Pas de bouton Connexion dans l'application | version d'avant la 4.1, ou `newlabs.config.json` sans adresse |
-| « Le serveur NewLabs ne répond pas » | serveur arrêté ou port fermé : `node server.js etat`, puis `journal/` |
-| « Le serveur NewLabs a été réinstallé » | `donnees/canal.json` a disparu : remets une sauvegarde. Si tu n'as rien changé, méfie-toi : quelqu'un répond peut-être à sa place |
+| « Connexion impossible pour l'instant » | serveur arrêté ou port fermé : `node server.js etat`, puis `journal/` |
+| « Les comptes NewLabs ont été réinstallés » | `donnees/canal.json` a disparu : remets une sauvegarde. Si tu n'as rien changé, méfie-toi : quelqu'un répond peut-être à sa place |
 | Virement reçu mais Premium absent | il attend ta confirmation dans Administration, Ventes |
 
 Chaque version est installée sur une machine neuve avant d'être publiée, avec Pebble, l'autorité d'essai de Let's Encrypt (`.github/workflows/serveur.yml`).
