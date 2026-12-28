@@ -68,6 +68,7 @@ Elle lance le site, les comptes, le HTTPS avec son certificat, les sauvegardes d
 
 - Installation, HTTPS, sauvegardes, virements, dépannage : **[docs/SERVEUR.md](docs/SERVEUR.md)**.
 - API : **[docs/API.md](docs/API.md)**.
+- Le son, ses pannes possibles et leurs essais : **[docs/SON.md](docs/SON.md)**.
 - Application Android, signature, Google Play : **[apps/android/README.md](apps/android/README.md)**.
 
 L'adresse du serveur est écrite une seule fois, dans [`newlabs.config.json`](newlabs.config.json) (ou dans la variable `NEWLABS_SERVER` à la compilation) : le site et les deux applications la lisent là. Les utilisateurs ne la voient jamais. Une adresse publique sans HTTPS est ignorée, et la communauté reste masquée : un mot de passe y passerait en clair.

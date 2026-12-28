@@ -24,7 +24,7 @@ fn un(c: &Value, l: &Lu, out: &mut Vec<Ordre>) -> Result<(), String> {
         "@bankd" => Ordre::BanqueBout(id(1)?, g(2).max(0.0) as usize, l.i16s(a.get(3).ok_or("bout vide")?)?),
         "@bank" => { let ch = id(2)?.clamp(1, 8); let d = l.i16s(a.get(4).ok_or("banque vide")?)?; Ordre::Banque(id(1)?, Bank { d, ch, sr: g(3) as f32 }) }
         "@vst" => Ordre::Vst(g(3) as u32, g(1) as i32, Some(id(2)?)), "@vsti" => Ordre::Vst(g(2) as u32, g(1) as i32, None),
-        "@mono" => Ordre::Mono(g(1) > 0.0), "@rec" => Ordre::Prise(g(2) > 0.0), "@stoprec" => Ordre::FinPrise,
+        "@mono" => Ordre::Mono(g(1) > 0.0), "@rec" => Ordre::Prise(g(2) > 0.0), "@stoprec" => Ordre::FinPrise, "@veille" => Ordre::Veille(g(1) > 0.0), "@remet" => Ordre::Remet,
         "@ask" => { let q = a.get(2).and_then(|x| x.as_array()).ok_or("question vide")?; Ordre::Demande(g(1), q.first().and_then(|x| x.as_str()).ok_or("question sans nom")?.into(), nbs(&q[1..])) }
         x if x.starts_with('@') => return Err(format!("ordre inconnu : {x}")),
         x => Ordre::Appel(x.into(), nbs(&a[1..])),
@@ -38,6 +38,6 @@ pub fn ecrit(r: &[Retour]) -> Vec<u8> {
     let j: Vec<Value> = r.iter().map(|x| match x {
         Retour::Mesure { b, roll, cin, m, sp, load, mic } => json!({ "t": "m", "b": b, "roll": roll, "cin": cin, "m": f(m), "sp": f(sp), "load": load, "mic": mic }),
         Retour::Prise { b, wrap, l, r } => { let l = f(l); let r = r.as_ref().map(|r| f(r)); json!({ "t": "rec", "b": b, "wrap": wrap, "l": l, "r": r }) }
-        Retour::FinPrise => json!({ "t": "recend" }), Retour::Reponse(id, v) => json!({ "t": "ans", "id": id, "v": v }), Retour::Perdu(m) => json!({ "t": "perdu", "m": m }), Retour::MicroPerdu(m) => json!({ "t": "microperdu", "m": m }),
+        Retour::FinPrise => json!({ "t": "recend" }), Retour::Reponse(id, v) => json!({ "t": "ans", "id": id, "v": v }), Retour::Perdu(m) => json!({ "t": "perdu", "m": m }), Retour::MicroPerdu(m) => json!({ "t": "microperdu", "m": m }), Retour::Change(micro) => json!({ "t": "change", "micro": micro }), Retour::Muet => json!({ "t": "muet" }), Retour::Craque => json!({ "t": "craque" }),
     }).collect(); let t = serde_json::to_vec(&j).unwrap_or_else(|_| b"[]".to_vec()); let mut o = Vec::with_capacity(t.len() + brut.len() + 16); o.extend_from_slice(&(t.len() as u32).to_le_bytes()); o.extend_from_slice(&t); while o.len() % 8 != 0 { o.push(0); } o.extend_from_slice(&brut); o
 }
