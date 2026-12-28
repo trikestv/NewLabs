@@ -11,8 +11,15 @@ serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 vst3 = "0.3"
 libloading = "0.8"
+sha2 = "0.10"
+miniz_oxide = "0.8"
+
+# Les mises à jour passent par le TLS de Windows : ses certificats, son proxy. Ailleurs, seuls les essais en local s'en servent.
+[target.'cfg(not(windows))'.dependencies]
+ureq = { version = "3", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
 wasapi = "0.26"
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_System_LibraryLoader", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
 

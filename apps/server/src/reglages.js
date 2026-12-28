@@ -1,7 +1,7 @@
 // Réglages du serveur : `config.json`, à côté de `server.js`. Une variable d'environnement passe avant le fichier, pour les hébergeurs qui imposent leur port.
 import fs from 'node:fs'; import net from 'node:net'; import path from 'node:path'; import readline from 'node:readline';
 export const MODES = ['auto', 'cloudflare', 'fichiers', 'proxy', 'non'];
-export const VIDE = { domaine: '', port: null, admin: '', https: { mode: 'non', jetonCloudflare: '', certificat: '', cle: '' }, donnees: 'donnees', sauvegarde: { dossier: 'sauvegardes', heure: 4 }, espaceParCompteMo: 2000, miseAJourAuto: false };
+export const VIDE = { domaine: '', port: null, admin: '', https: { mode: 'non', jetonCloudflare: '', certificat: '', cle: '' }, donnees: 'donnees', sauvegarde: { dossier: 'sauvegardes', heure: 4 }, espaceParCompteMo: 2000, miseAJourAuto: true };
 const fichier = ici => path.join(ici, 'config.json');
 export const existe = ici => fs.existsSync(fichier(ici));
 export function ecris(ici, c) { const f = fichier(ici); fs.writeFileSync(f + '.tmp', JSON.stringify(c, null, 2) + '\n', { mode: 0o600 }); fs.renameSync(f + '.tmp', f); }

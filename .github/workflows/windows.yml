@@ -47,6 +47,9 @@ jobs:
           cargo build --release --manifest-path packages/natif/Cargo.toml --example tient
           node tools/essai-plugin.mjs packages/natif/target/release/examples/tient.exe "$env:CommonProgramFiles/VST3/NewLabs.vst3" "$env:LOCALAPPDATA/NewLabs/newlabs.exe"
         timeout-minutes: 15
+      # L'application se met vraiment à jour, depuis une fausse liste de versions : le setup, puis la portable.
+      - run: node tools/essai-maj.mjs out/NewLabs-Setup.exe out/NewLabs-portable.zip
+        timeout-minutes: 12
       - uses: actions/upload-artifact@v4
         with: { name: NewLabs-Windows, path: out }
   apk:
@@ -76,7 +79,7 @@ jobs:
           if [ -f android/NewLabs-Android.apk ]; then mv android/NewLabs-Android.apk out/; apk="Android 8 ou plus. Ouvre le fichier sur ton téléphone et accepte l'installation."; [ "$VRAIE" = true ] || apk="$apk Version d'essai, signée avec une clé publique : ne la prends qu'ici."
           elif [ -n "$avant" ] && gh release download "$avant" -p NewLabs-Android.apk -D out; then apk="Android 8 ou plus. Inchangé depuis $avant."; else apk=; fi
           {
-            echo "- **NewLabs-Setup.exe** : installateur Windows"
+            echo "- **NewLabs-Setup.exe** : installateur Windows. Ensuite, NewLabs se met à jour tout seul au lancement."
             echo "- **NewLabs-portable.zip** : version Windows sans installation"
             echo "- **NewLabs-Plugin-VST3.zip** : le plugin pour FL Studio et les autres logiciels VST3. L'application Windows l'installe aussi depuis ses Paramètres."
             [ -z "$apk" ] || echo "- **NewLabs-Android.apk** : $apk"
@@ -87,5 +90,7 @@ jobs:
             echo "### Modifications"
             git log --no-merges --pretty='- %s' ${avant:+"$avant.."}"$GITHUB_SHA"
           } > notes.md
-          gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --target "$GITHUB_SHA" --title "NewLabs ${V#v}" --notes-file notes.md
+          # Brouillon tant que tous les fichiers ne sont pas là : les applications ne voient jamais une version à moitié envoyée.
+          gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --draft --target "$GITHUB_SHA" --title "NewLabs ${V#v}" --notes-file notes.md
           gh release upload "$V" out/* --clobber
+          gh release edit "$V" --target "$GITHUB_SHA" --notes-file notes.md --draft=false --latest

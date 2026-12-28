@@ -13,7 +13,16 @@ Un seul serveur gère les comptes, la communauté, les projets à plusieurs et P
 
 Il télécharge le reste (environ 230 Mo), contrôle son empreinte, pose quatre questions et démarre. Si la machine ne peut pas télécharger, déballe `NewLabs-Serveur.zip` à la main dans ce dossier : c'est la même chose.
 
-**Chez un hébergeur avec un panneau** (Pterodactyl et cousins) : envoie `server.js`, mets-le comme fichier principal, choisis Node 22 ou 24. Le port imposé (`SERVER_PORT`) est pris tout seul. Comme personne ne peut répondre aux questions, un `config.json` est créé au premier lancement : remplis-le, puis redémarre.
+### Chez un hébergeur avec un panneau (Pterodactyl et cousins)
+
+Aucun accès à la machine n'est nécessaire, tout se fait dans le panneau.
+
+1. **Démarrage** : image Node 22 ou 24, fichier principal `server.js`. Laisse vides les variables des paquets npm.
+2. **Fichiers** (ou WinSCP) : envoie seulement `server.js`, pas le code du dépôt. Il faut environ 800 Mo libres le temps de l'installation, 300 ensuite.
+3. **Démarrer**. Le reste se télécharge tout seul. Le port du panneau (`SERVER_PORT`) est pris tout seul aussi.
+4. Ouvre `config.json`, apparu dans les fichiers : domaine, pseudo d'administrateur, HTTPS (chapitre 2). Enregistre, puis redémarre.
+
+S'il manque des fichiers, après un transfert coupé par exemple, `server.js` reprend le paquet complet au démarrage, sans toucher à `config.json` ni à `donnees`. Les commandes se tapent dans l'onglet **Console** du panneau : `etat`, `sauvegarde`, `verifie`, `restaure`, `maj`, `stop`.
 
 ## 2. Le domaine et le HTTPS
 
@@ -60,7 +69,7 @@ L'adresse devient `https://studio.exemple.fr:1506`. Dans Cloudflare, laisse l'en
 | `node server.js maj` | sauvegarde, prend la dernière version, redémarre. Si elle ne démarre pas, l'ancienne revient avec ses données |
 | `node server.js config` | repose les questions |
 
-Dans la console d'un hébergeur, tape simplement `etat`, `sauvegarde`, `maj` ou `stop`. Le journal est dans `journal/`, un fichier par jour, quatorze jours gardés. L'onglet **Administration** de la communauté montre aussi l'état, les erreurs, le stockage, les membres, les signalements, les virements et le journal des décisions.
+Dans la console d'un hébergeur, tape simplement `etat`, `sauvegarde`, `verifie`, `restaure`, `maj` ou `stop`. Le journal est dans `journal/`, un fichier par jour, quatorze jours gardés. L'onglet **Administration** de la communauté montre aussi l'état, les erreurs, le stockage, les membres, les signalements, les virements et le journal des décisions.
 
 ## `config.json`
 
@@ -70,7 +79,7 @@ Dans la console d'un hébergeur, tape simplement `etat`, `sauvegarde`, `maj` ou 
 | `donnees` | base, fichiers envoyés, certificat | `donnees` |
 | `sauvegarde.dossier`, `sauvegarde.heure` | où et quand | `sauvegardes`, `4` |
 | `espaceParCompteMo` | espace en ligne d'un compte gratuit | `2000` |
-| `miseAJourAuto` | prend la nouvelle version après la sauvegarde de nuit | `false` |
+| `miseAJourAuto` | prend la nouvelle version une minute après le démarrage et après la sauvegarde de nuit | `true` |
 
 Une variable d'environnement passe avant le fichier : `NEWLABS_DOMAINE`, `PORT` ou `SERVER_PORT`, `NEWLABS_ADMIN`, `NEWLABS_HTTPS`, `NEWLABS_DATA`, `CLOUDFLARE_TOKEN`.
 
@@ -100,6 +109,8 @@ Une commande sans nouvelles s'efface après 7 jours, un virement annoncé après
 | « Pas de certificat : Let's Encrypt n'a pas pu joindre… » | le domaine ne pointe pas ici, ou le port 80 est fermé par l'hébergeur : prends le mode `cloudflare` |
 | « Cloudflare refuse ce jeton » | il lui manque « Zone, DNS, Modifier », ou il vise un autre domaine |
 | « Le port 80 ne s'ouvre pas » | un autre site l'occupe : mode `proxy` ou `cloudflare` ; droits manquants : `sudo node server.js service` |
+| « Il manque des fichiers du programme » | un `server.js` d'avant la 3.7 : remplace-le par celui de la dernière version, il reprend le reste |
+| « Plus de place sur le disque » | agrandis le disque du serveur, ou efface `.ancien` (la version d'avant) |
 | La communauté n'apparaît pas dans l'application | `NEWLABS_SERVER` absent à la compilation, ou adresse sans HTTPS |
 | « momentanément indisponible » | serveur arrêté : `node server.js etat`, puis `journal/` |
 | Virement reçu mais Premium absent | il attend ta confirmation dans Administration, Ventes |

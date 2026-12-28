@@ -52,10 +52,15 @@ jobs:
           curl -fsSk "$U/auth/signup" -H 'content-type: application/json' -d '{"handle":"apres","pass":"un-secret-pour-la-ci","age":true}' >/dev/null; if node server.js restaure; then exit 1; fi
           pkill -TERM -f '^node server.js$'; sleep 3; node server.js restaure; nohup node server.js >> ../sortie.log 2>&1 & 
           for i in $(seq 1 60); do curl -fsSk "$U/health" >/dev/null 2>&1 && break; sleep 1; done; curl -fsSk "$U/users/chef" >/dev/null; test "$(curl -sk -o /dev/null -w '%{http_code}' "$U/users/apres")" = 404; test "$(grep -c 'HTTPS en place' ../sortie.log)" = 1
+      # Pterodactyl : une console, un port imposé, « npm install » avant chaque démarrage, et personne pour répondre.
+      - name: Panneau d'hébergeur
+        run: |
+          mkdir panneau && cd panneau && unzip -q ../recu/NewLabs-Serveur.zip; export P_SERVER_UUID=essai SERVER_PORT=8899; npm install; npm install is-number; script -qefc 'node server.js' ../panneau.log < /dev/null > /dev/null 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://localhost:8899/api/v1/health >/dev/null 2>&1 && break; sleep 1; done; cat panneau.log; curl -fsS http://localhost:8899/api/v1/health; ! grep -q 'Il manque' panneau.log; test -f panneau/config.json; pkill -TERM -f '^node server.js$'; sleep 2
       - name: Service au démarrage de la machine
         working-directory: nl
         run: |
           pkill -TERM -f '^node server.js$'; sleep 3; chmod o+x "$HOME" "$GITHUB_WORKSPACE"; echo '{ "admin": "chef", "port": 890 }' > config.json; sudo "$(which node)" server.js service
           for i in $(seq 1 30); do curl -fsS http://localhost:890/api/v1/health >/dev/null 2>&1 && break; sleep 1; done; curl -fsS http://localhost:890/api/v1/health; ps -o user= -C node | sort -u; sudo systemctl restart newlabs; sleep 4; curl -fsS http://localhost:890/api/v1/health >/dev/null; sudo systemctl stop newlabs; ! pgrep -f apps/server/src/main.js
       - if: failure()
-        run: cat sortie.log; docker logs acme --tail 40; sudo journalctl -u newlabs --no-pager -n 40
+        run: cat sortie.log panneau.log; docker logs acme --tail 40; sudo journalctl -u newlabs --no-pager -n 40

@@ -27,6 +27,7 @@ Studio de musique gratuit, en site web, en application Windows et en application
 - **Administration** : membres, signalements, contenus, défis, formules, codes promo, virements, journal, état du serveur.
 - **Import** : WAV, MP3, OGG, FLAC, M4A, AIFF, MIDI, .newlabs. **Export** : WAV, MP3, FLAC, MIDI, pistes séparées, .newlabs, plus OGG et M4A si le navigateur sait les encoder.
 - **Téléphone et tablette** : interface adaptée, site installable, studio utilisable hors connexion.
+- **Mises à jour** : l'application Windows, installée ou portable, se met à jour toute seule au lancement ; sur Android, une fenêtre propose le nouveau fichier ; le serveur prend la nouvelle version après une sauvegarde.
 - **Accessibilité** : taille des pages, contraste renforcé, moins de mouvement, navigation au clavier, couleurs au choix. Français et anglais.
 
 Le détail des 50 domaines travaillés, avec ce qui manque, est dans [AMELIORATIONS.md](AMELIORATIONS.md).
@@ -160,6 +161,14 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 - Presets : `commun.ts` réunit deux copies sans rien perdre (dates et suppressions), `partage.ts` les fait circuler. Fichier commun : `%APPDATA%\NewLabs\presets.json`. Compte : route `/me/presets`.
 - L'application contient le plugin et le copie dans `C:\Program Files\Common Files\VST3` (`apps/desktop/src-tauri/src/plugin.rs`), avec l'accord de Windows. Un logiciel ouvert ne gêne pas la mise à jour.
 - Essais : `cargo test` dans `packages/plugin`, `tests/e2e/plugin.spec.ts` (la page reliée au vrai plugin), `tools/essai-plugin.mjs` (sur un vrai Windows, tenu ouvert par notre hôte).
+
+## Mises à jour
+
+- Source : la dernière version publiée sur GitHub. Pour passer un jour par le serveur de NewLabs, une réponse de la même forme (`tag_name`, `assets` avec `name`, `size`, `digest`, `browser_download_url`) suffit : change `LISTE` et `FICHIERS` dans `packages/natif/src/maj.rs`, `LISTE` dans `Maj.tsx`, et publie une dernière fois sur GitHub pour que les applications déjà installées suivent.
+- Windows : `packages/natif/src/maj.rs` cherche, télécharge (avec reprise) et contrôle l'empreinte SHA-256 ; `apps/desktop/src-tauri/src/maj.rs` installe. Installée, l'application lance le setup avec `/P /R /UPDATE` ; portable, elle échange son propre fichier. Après deux installations sans effet, elle renonce et propose le téléchargement.
+- `Maj.tsx` : l'écran, seulement si la personne n'a encore rien touché. Sinon, la version attend un clic ou le prochain lancement.
+- La version reste en brouillon tant que tous ses fichiers ne sont pas envoyés. Si l'APK n'a pas pu être refait, les notes disent « Inchangé depuis » et le téléphone ne propose rien.
+- Essais : `cargo test` dans `packages/natif`, `tests/e2e/maj.spec.ts`, et `tools/essai-maj.mjs`, qui met vraiment à jour l'application sur Windows depuis une fausse liste.
 
 ## Outils IA
 
