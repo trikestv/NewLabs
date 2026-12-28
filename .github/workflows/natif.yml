@@ -25,6 +25,8 @@ jobs:
       - uses: LABSN/sound-ci-helpers@v1
       - run: cargo test --release --manifest-path packages/natif/Cargo.toml
       - run: cargo run --release --manifest-path packages/natif/Cargo.toml --example carte
+      # Un autre programme joue pendant que NewLabs s'ouvre : il ne doit pas être coupé.
+      - run: cargo run --release --manifest-path packages/natif/Cargo.toml --example voisin
       # Nos deux plugins d'essai : lecture dans un programme à part, son, réglages, état, fenêtre.
       - shell: bash
         run: |
