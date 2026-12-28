@@ -1,11 +1,23 @@
 name: Moteur natif
 # Le moteur natif sur un vrai Windows, avec un câble audio virtuel : la sortie revient dans le micro, donc le retard se mesure.
 on:
-  workflow_dispatch: {}
+  workflow_dispatch: { inputs: { depuis: { description: 'Version publiée à installer, puis à laisser se mettre à jour toute seule (ex. 3.7.0). Vide : essais du moteur.', required: false } } }
   push: { branches: ['essai-*'], paths: ['packages/natif/**', 'packages/plugin/**', 'packages/audio-engine/dsp/**', 'apps/web/src/plugin/**', 'tools/essai-plugin.mjs', '.github/workflows/natif.yml'] }
 permissions: { contents: read }
 jobs:
+  # Une version déjà publiée se met à jour depuis GitHub, comme chez une personne.
+  maj:
+    if: ${{ inputs.depuis }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/essai-maj-github.mjs $env:DEPUIS
+        env: { DEPUIS: '${{ inputs.depuis }}' }
   windows:
+    if: ${{ !inputs.depuis }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -20,6 +32,7 @@ jobs:
           cargo run --release --manifest-path packages/natif/Cargo.toml --example plugins plugins
   # Le plugin FL Studio, tenu ouvert par notre hôte : sa fenêtre, sa page, ses presets, sa sauvegarde.
   plugin:
+    if: ${{ !inputs.depuis }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:

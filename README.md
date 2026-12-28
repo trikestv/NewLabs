@@ -164,11 +164,12 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 
 ## Mises à jour
 
-- Source : la dernière version publiée sur GitHub. Pour passer un jour par le serveur de NewLabs, une réponse de la même forme (`tag_name`, `assets` avec `name`, `size`, `digest`, `browser_download_url`) suffit : change `LISTE` et `FICHIERS` dans `packages/natif/src/maj.rs`, `LISTE` dans `Maj.tsx`, et publie une dernière fois sur GitHub pour que les applications déjà installées suivent.
+- Source : la dernière version publiée sur GitHub. L'application Windows et le serveur lisent sa fiche, `version.json` (`tools/liste-version.mjs`), puis, si elle manque, l'API de GitHub, qui refuse au-delà de 60 demandes par heure et par adresse IP. Android lit l'API : les fichiers d'une release ne sont pas lisibles depuis une page.
+- Pour passer un jour par le serveur de NewLabs : il sert le même `version.json` et les fichiers, puis change `LISTES` et `FICHIERS` dans `packages/natif/src/maj.rs`, `LISTE` dans `Maj.tsx`, `SOURCES` dans `server.js`, et publie une dernière fois sur GitHub pour que les applications déjà installées suivent.
 - Windows : `packages/natif/src/maj.rs` cherche, télécharge (avec reprise) et contrôle l'empreinte SHA-256 ; `apps/desktop/src-tauri/src/maj.rs` installe. Installée, l'application lance le setup avec `/P /R /UPDATE` ; portable, elle échange son propre fichier. Après deux installations sans effet, elle renonce et propose le téléchargement.
 - `Maj.tsx` : l'écran, seulement si la personne n'a encore rien touché. Sinon, la version attend un clic ou le prochain lancement.
 - La version reste en brouillon tant que tous ses fichiers ne sont pas envoyés. Si l'APK n'a pas pu être refait, les notes disent « Inchangé depuis » et le téléphone ne propose rien.
-- Essais : `cargo test` dans `packages/natif`, `tests/e2e/maj.spec.ts`, et `tools/essai-maj.mjs`, qui met vraiment à jour l'application sur Windows depuis une fausse liste.
+- Essais : `cargo test` dans `packages/natif`, `tests/e2e/maj.spec.ts`, `tools/essai-maj.mjs`, qui met vraiment à jour l'application sur Windows depuis une fausse liste, et `tools/essai-maj-github.mjs`, qui part d'une version publiée et de GitHub (workflow « Moteur natif », champ « depuis »).
 
 ## Outils IA
 

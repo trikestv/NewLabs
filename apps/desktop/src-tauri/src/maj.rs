@@ -1,6 +1,6 @@
 //! Mise à jour de l'application au lancement. La recherche et le téléchargement sont dans `packages/natif/src/maj.rs`, l'écran dans `apps/web/src/Maj.tsx`.
 //! Installée, elle lance le setup de la nouvelle version, qui la remplace et la rouvre. Portable, elle échange son propre fichier.
-use newlabs_natif::maj::{cherche, deballe, intact, prend, Neuve, LISTE}; use serde_json::{json, Value}; use std::{fs, path::{Path, PathBuf}, process::Command, sync::{atomic::{AtomicBool, AtomicU64, Ordering::Relaxed}, Arc, Mutex}, thread}; use tauri::{AppHandle, Manager, State};
+use newlabs_natif::maj::{cherche, deballe, intact, prend, Neuve}; use serde_json::{json, Value}; use std::{fs, path::{Path, PathBuf}, process::Command, sync::{atomic::{AtomicBool, AtomicU64, Ordering::Relaxed}, Arc, Mutex}, thread}; use tauri::{AppHandle, Manager, State};
 type Fin = Arc<Mutex<Option<Result<PathBuf, String>>>>;
 #[derive(Default)] pub struct Maj { n: Mutex<Option<Neuve>>, recu: Arc<AtomicU64>, stop: Arc<AtomicBool>, encours: Arc<AtomicBool>, fin: Fin }
 fn e<E: ToString>(x: E) -> String { x.to_string() }
@@ -15,7 +15,7 @@ fn ancien(x: &Path) -> PathBuf { x.with_extension("ancien.exe") }
 #[tauri::command]
 pub async fn maj_cherche(app: AppHandle, st: State<'_, Maj>) -> Result<Option<Value>, String> {
     if cfg!(debug_assertions) || !cfg!(windows) { return Ok(None); } if let Ok(x) = std::env::current_exe() { let _ = fs::remove_file(ancien(&x)); } let d = dossier(&app)?; let p = portable();
-    let source = std::env::var("NEWLABS_ESSAI_MAJ").unwrap_or_else(|_| LISTE.into()); let ici = app.package_info().version.to_string(); let Some(n) = cherche(&source, if p { "NewLabs-portable.zip" } else { "NewLabs-Setup.exe" }, &ici)? else { let _ = fs::remove_dir_all(&d); return Ok(None); };
+    let source = std::env::var("NEWLABS_ESSAI_MAJ").unwrap_or_default(); let ici = app.package_info().version.to_string(); let Some(n) = cherche(&source, if p { "NewLabs-portable.zip" } else { "NewLabs-Setup.exe" }, &ici)? else { let _ = fs::remove_dir_all(&d); return Ok(None); };
     let nom = format!("NewLabs-{}.", n.v); let mut pret = false; for f in fs::read_dir(&d).into_iter().flatten().flatten() { let x = f.file_name().to_string_lossy().into_owned(); if x == "essai.json" { continue; } if x.starts_with(&nom) { pret |= !x.ends_with(".partiel"); } else { let _ = fs::remove_file(f.path()); } }
     let r = json!({ "v": n.v, "taille": n.taille, "pret": pret, "rate": essais(&d, &n.v) >= 2, "portable": p }); *st.n.lock().map_err(e)? = Some(n); Ok(Some(r))
 }
