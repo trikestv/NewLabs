@@ -54,10 +54,12 @@ export function duplicateClips(ids: string[]) {
   if (ids.length < 2) return ids[0] && A.duplicateClip(ids[0]); const n: string[] = [];
   A.edit(p => { let a = Infinity, b = 0; each(p, ids, c => { a = Math.min(a, c.start); b = Math.max(b, c.start + clipLen(c, p.bpm)); }); const L = Math.ceil((b - a) / p.sig - 1e-6) * p.sig; each(p, ids, (c, t) => { const k = { ...JSON.parse(JSON.stringify(c)), id: uid(), start: c.start + L }; n.push(k.id); t.clips.push(k); }); }); pickClips(n);
 }
-/** Coupe à la tête de lecture : les clips choisis, sinon tous ceux des pistes choisies. */
+/** Coupe là où est la tête de lecture : les clips choisis, sinon ceux des pistes choisies ou de la piste courante, sinon le seul clip qui passe dessous. */
 export function splitAt(at: number) {
-  const s = get(), ids = s.clip ? clipsOf(s) : nPicked(s) > 1 ? picked(s).flatMap(i => A.tr(s.project!, i)!.clips.map(c => c.id)) : [], under = ids.filter(id => { const c = s.project!.tracks.flatMap(t => t.clips).find(c => c.id === id)!; return at > c.start + 0.01 && at < c.start + clipLen(c, s.project!.bpm) - 0.01; });
-  if (!under.length) { if (ids.length) A.toast(T('Place la tête de lecture sur un clip choisi pour le couper.', 'Put the playhead over a selected clip to split it.')); return; } const k = '!sp' + Date.now(); for (const id of under) A.splitClip(id, at, k);
+  const s = get(), p = s.project!, sous = (L: Clip[]) => L.filter(c => at > c.start + 0.01 && at < c.start + clipLen(c, p.bpm) - 0.01), I = clipsOf(s), P = picked(s), tous = sous(p.tracks.flatMap(t => t.clips));
+  let L = tous.filter(c => I.includes(c.id)); if (!L.length) L = sous(p.tracks.filter(t => P.includes(t.id)).flatMap(t => t.clips)); if (!L.length && tous.length === 1) L = tous;
+  if (!L.length) return A.toast(tous.length ? T('Plusieurs pistes ont un clip sous la barre. Clique sur celle à couper, puis appuie sur S.', 'Several tracks have a clip under the playhead. Click the one to split, then press S.') : T('Aucun clip sous la barre de lecture.', 'No clip under the playhead.'));
+  const k = '!sp' + Date.now(); for (const c of L) A.splitClip(c.id, at, k);
 }
 /** Décale tous les clips choisis de `d` temps par rapport à leur position de départ. */
 export function shiftClips(from: Map<string, number>, d: number, merge: string) { d = Math.max(d, -Math.min(...from.values())); A.edit(p => { const hit = new Set<Track>(); each(p, [...from.keys()], (c, t) => { c.start = from.get(c.id)! + d; if (c.kind === 'audio') hit.add(t); }); for (const t of hit) if (isAudio(t.kind)) autoCross(t, p.bpm); }, merge); }
@@ -67,7 +69,7 @@ export function copyClips() { const s = get(), ids = clipsOf(s), L = s.project!.
 export function cutClips() { const n = clipsOf(); copyClips(); if (n.length) removeClips(n); }
 /** Un seul clip va sur la piste active ; plusieurs retournent chacun sur leur piste, avec les mêmes écarts. */
 export function pasteClips(at: number) {
-  if (!board.length) return; const s = get(), p = s.project!, fits = (c: Clip, t?: Track) => !!t && (!c.sample || !!p.samples[c.sample]) && t.id !== 0 && t.kind !== 'bus' && (c.kind === 'midi') !== isAudio(t.kind), t0 = A.curT(), one = board.length === 1, b0 = A.snapB(at), n: string[] = [];
+  if (!board.length) return; const s = get(), p = s.project!, fits = (c: Clip, t?: Track) => !!t && (!c.sample || !!p.samples[c.sample]) && t.id !== 0 && t.kind !== 'bus' && (c.kind === 'midi') !== isAudio(t.kind), t0 = A.curT(), one = board.length === 1, b0 = s.playing ? A.snapB(at) : Math.max(0, at), n: string[] = [];
   const go = board.map(b => ({ ...b, to: one ? t0 : A.tr(p, b.tid) })).filter(b => fits(b.c, b.to)); if (!go.length) return A.toast(T('Ce clip ne va pas sur ce type de piste.', 'This clip does not fit this kind of track.'), true);
   A.edit(q => { for (const b of go) { const k = { ...JSON.parse(JSON.stringify(b.c)), id: uid(), start: b0 + b.d }; n.push(k.id); A.tr(q, b.to!.id)!.clips.push(k); } }); if (n.length > 1) pickClips(n); else put({ clip: n[0], clips: [] });
 }

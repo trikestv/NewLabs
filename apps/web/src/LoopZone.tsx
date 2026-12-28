@@ -1,13 +1,13 @@
 // Zone de boucle : clic droit glissé sur une règle pour la tracer, clic droit simple pour l'enlever.
 import { useRef, type PointerEvent as PE } from 'react'; import { Pop } from '@newlabs/ui'; import { host } from '@newlabs/audio-engine'; import { clipLen, projectEnd } from '@newlabs/project-format';
-import * as A from './store.ts'; import { get, useS, useT } from './store.ts';
-/** Pas de la zone : la grille, ou le temps puis la mesure quand elle devient trop fine à l'écran. */
-const stepAt = (ppb: number) => { const g = get().set.snap || 0.25, sig = get().project!.sig; return [g, 1, sig, sig * 4].find(v => v * ppb >= 9) ?? sig * 4; };
+import * as A from './store.ts'; import { get, useS, useT } from './store.ts'; import { pasAuto } from './zoom.ts';
+/** Pas de la zone : selon le zoom, ou la grille choisie, puis le temps et la mesure quand elle devient trop fine à l'écran. */
+const stepAt = (ppb: number) => { const m = get().set.aimant, sig = get().project!.sig; return [m < 0 ? pasAuto(ppb, sig, 16) : m || 0.25, 1, sig, sig * 4].find(v => v * ppb >= 9) ?? sig * 4; };
 /** Les prises en boucle sont découpées selon la zone : elle ne bouge pas pendant l'enregistrement. */
 const busy = () => { if (!get().recording) return false; A.toast(A.T('Arrête l’enregistrement pour changer la boucle.', 'Stop recording to change the loop.')); return true; };
 export const setLoop = (a: number, b: number, on = true) => A.tweak(p => { p.loop = { on, a: Math.max(0, a), b: Math.max(a + 0.0625, b) }; });
 /** Pendant la lecture, la tête rejoint la zone si elle est dehors. */
-const join = () => { const s = get(), l = s.project!.loop; if (s.playing && !s.recording && l.on && (host.meter.b < l.a - 1e-3 || host.meter.b >= l.b - 1e-3)) A.seek(l.a); };
+const join = () => { const s = get(), l = s.project!.loop; if (s.playing && !s.recording && l.on && (host.meter.b < l.a - 1e-3 || host.meter.b >= l.b - 1e-3)) A.saute(l.a); };
 export const loopOff = () => { if (get().project?.loop.on) A.tweak(p => { p.loop.on = false; }); };
 export const loopToggle = () => { if (busy()) return; A.tweak(p => { p.loop.on = !p.loop.on; }); join(); };
 export const loopClip = () => { const f = A.curClip(); if (!f || busy()) return; setLoop(f[1].start, f[1].start + clipLen(f[1], get().project!.bpm)); join(); };
@@ -24,7 +24,7 @@ export function useLoopDrag(at: (e: PE<HTMLElement>) => number, ppb: number, see
     onPointerDown: (e: PE<HTMLElement>) => { if (e.button === 1) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); const { loop: l, punch } = get().project!, part = (e.target as HTMLElement).dataset.lp as 'a' | 'b' | 'm' | undefined, m = e.button === 2 || e.ctrlKey || e.metaKey ? 'new' : (l.on || punch) && part ? part : 'seek', q: G = { m, x: e.clientX, b0: at(e), a: l.a, b: l.b, mv: false }; if (m !== 'seek' && busy()) return; g.current = q;
       if (m === 'seek') { seek(q.b0, true); if (e.pointerType === 'touch') q.t = setTimeout(() => { if (g.current === q && !q.mv && !get().recording) { q.m = 'new'; navigator.vibrate?.(15); } }, 380); } }, // au doigt : appui long, puis glisser
     onPointerMove: (e: PE<HTMLElement>) => { const q = g.current; if (!q) return; if (!q.mv && Math.abs(e.clientX - q.x) < 4) return; q.mv = true; const b = at(e); if (q.m === 'seek') { clearTimeout(q.t); seek(b, false); return; }
-      const st = e.altKey ? 0 : stepAt(ppb), sn = (v: number) => (st ? Math.round(v / st) * st : v), min = st || 0.0625, l = get().project!.loop; let a = l.a, z = l.b;
+      const st = e.altKey ? 0 : stepAt(ppb), sn = (v: number) => (st ? Math.round(v / st) * st : v), min = Math.max(st, 0.0625), l = get().project!.loop; let a = l.a, z = l.b;
       if (q.m === 'new') { const lo = Math.min(q.b0, b), hi = Math.max(q.b0, b); a = st ? Math.floor(lo / st + 1e-6) * st : lo; z = Math.max(a + min, st ? Math.ceil(hi / st - 1e-6) * st : hi); } else if (q.m === 'a') a = Math.max(0, Math.min(sn(b), q.b - min)); else if (q.m === 'b') z = Math.max(sn(b), q.a + min); else { a = Math.max(0, sn(q.a + b - q.b0)); z = a + q.b - q.a; }
       const on = q.m === 'new' || l.on; if (a !== l.a || z !== l.b || on !== l.on) setLoop(a, z, on); },
   };

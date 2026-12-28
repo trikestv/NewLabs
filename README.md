@@ -19,6 +19,7 @@ Studio de musique gratuit, en site web, en application Windows et en application
 - **Importer un preset** : fichier `.nlpreset`, ou liste d'effets et de réglages collée, en français ou en anglais, même copiée depuis des captures d'un autre logiciel. Chaque preset s'exporte en fichier.
 - **Presets partagés** entre le site, l'application et le plugin : par un fichier de l'ordinateur, et par le compte quand le serveur est en ligne.
 - **90 effets**, dont [12 inventions NewLabs](INVENTIONS.md), 159 presets modifiables, correction de justesse, réduction de bruit, sidechain, bus et envois.
+- **Coupe précise** : plus on zoome, plus la barre de lecture, les coupes et les clips se placent finement (environ 2 millisecondes au zoom maximal, à 120 BPM), sur une onde lue échantillon par échantillon. `S` coupe là où est la barre, même pendant la lecture. À l'arrêt, la barre revient à son point de départ.
 - **Assistant** (touche `I`) : demandes en langage courant (« baisse la voix de 3 dB, ajoute de la réverbe »), analyse mesurée du mix et de la voix avec corrections en un clic. Un modèle de langage de ton choix (Ollama, LM Studio ou un service compatible, essayé avec Qwen3 4B) peut l'aider sur les phrases libres.
 - **Compositeur** : accords, mélodie, basse et batterie écrits par trois réseaux entraînés pour NewLabs, 21 styles, suite d'un clip existant, notes modifiables.
 - **Paroles** : syllabes, schéma de rimes, dictionnaire de rimes français et anglais, prompteur.
@@ -127,6 +128,7 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 ## Studio
 
 - `Studio.tsx` : barre du haut, en-têtes de piste, timeline, zoom, vue d'ensemble, raccourcis, barre du bas.
+- `zoom.ts` : aimant « Auto » (le pas s'affine avec le zoom, jusqu'à 1/1024) et partie visible des clips larges, seule dessinée. `store.ts` : `seek` place la barre et fixe où elle reviendra à l'arrêt, `saute` la déplace sans y toucher (boucle, punch).
 - `Clips.tsx` : clips (déplacer, étirer, fondus) et menus du clic droit. `follow()` suit la souris jusqu'au relâchement et fait défiler la vue près des bords.
 - `Panels.tsx`, `Editors.tsx` : panneau du bas. `Dialogs.tsx` : fenêtres Effets, Sons, Nouvelle piste, Raccourcis, Export.
 - `Roll.tsx` : éditeur de notes commun aux instruments et à la batterie. Une note de batterie dont la longueur compte porte `h: 1`, les autres sonnent en entier.

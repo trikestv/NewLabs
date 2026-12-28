@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'; import { newProject, newTrack } from '@newlabs/project-format'; import { INST } from '@newlabs/audio-engine';
 vi.hoisted(() => { const g = globalThis as any; g.innerWidth = 1200; g.innerHeight = 800; g.window ??= g; g.location ??= { hash: '' }; g.addEventListener ??= () => {}; g.document ??= { documentElement: { dataset: {} }, addEventListener() {}, baseURI: 'http://x/' }; });
 vi.mock('../../apps/web/src/db.ts', () => ({ db: new Proxy({}, { get: () => async () => undefined }), persistent: true }));
-import { get, put } from '../../apps/web/src/store.ts'; import { parse } from '../../apps/web/src/ordres.ts';
+import { aimante, get, put } from '../../apps/web/src/store.ts'; import { parse } from '../../apps/web/src/ordres.ts';
 const P = () => { const p = newProject('x'); p.bpm = 140; p.key = 21; const a = (k: any, n: string, f?: any) => { const t = newTrack(p.nextId++, k, n); f?.(t); p.tracks.push(t); return t; }; a('voice', 'Voix lead'); a('drums', 'Batterie'); a('synth', '808', (t: any) => { t.synth.patch = INST.patches.findIndex(x => x.id === 'bass808'); }); a('synth', 'Mélodie', (t: any) => { t.synth.patch = 0; }); a('audio', 'Prod'); return p; };
 beforeEach(() => { put({ project: P(), track: 1, past: [], future: [] }); });
 const say = (s: string) => { const r = parse(s, get().project!, get().track); for (const a of r.acts) if (!a.job) void a.run(); return { ...r, p: get().project!, n: r.acts.map(a => a.n) }; }, T = (p: any, i: number) => p.tracks.find((t: any) => t.id === i), fx = (p: any, i: number) => (i ? T(p, i) : p.master).fx.map((f: any) => f.id);
@@ -23,4 +23,9 @@ describe('commandes en langage courant', () => {
   test('analyser', () => { expect(parse('analyse mon mix', get().project!, 1).acts[0].job).toEqual({ k: 'mix' }); expect(parse('analyse ma voix', get().project!, 1).acts[0].job).toEqual({ k: 'voix' }); });
   test('phrase incomprise : rien ne bouge', () => { const b = get().project, r = say('raconte-moi une blague sur les canards'); expect(r.acts).toHaveLength(0); expect(r.left).toHaveLength(1); expect(get().project).toBe(b); });
   test('piste absente : le dire', () => { const r = parse('baisse la guitare de 3 dB', get().project!, 1); expect(r.acts).toHaveLength(0); expect(r.none).toBeTruthy(); });
+});
+describe('réglage gardé d’une version d’avant', () => {
+  test('1/16 d’office devient Auto, un autre choix reste', () => {
+    expect(aimante({ lang: 'fr', snap: 0.25 })).toEqual({ lang: 'fr' }); expect(aimante({ snap: 0 })).toEqual({ aimant: 0 }); expect(aimante({ snap: 1 })).toEqual({ aimant: 1 }); expect(aimante({})).toEqual({}); expect(aimante({ aimant: 0.25 })).toEqual({ aimant: 0.25 });
+  });
 });
