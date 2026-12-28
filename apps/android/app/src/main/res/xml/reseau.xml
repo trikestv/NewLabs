@@ -1,3 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Aucune connexion en clair : un mot de passe ou un jeton ne quitte jamais le téléphone sans HTTPS. -->
-<network-security-config><base-config cleartextTrafficPermitted="false" /></network-security-config>

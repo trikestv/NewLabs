@@ -1,5 +1,5 @@
 // Sépare un morceau en batterie, basse, reste et voix. Le calcul se fait en natif dans l'appli Windows, sinon sur plusieurs fils du navigateur.
-import { wasmBytes } from '@newlabs/audio-engine'; import type { Dit } from './pistes.worker.ts';
+import { wasmBytes } from '@newlabs/audio-engine'; import { boite, empreinte } from './secours.ts'; import type { Dit } from './pistes.worker.ts';
 /** Fenêtre du réseau (11 s) et ce que deux fenêtres voisines ont en commun (1,1 s). */
 export const FEN = 475 * 1024, COMMUN = 48640, PAS = FEN - COMMUN;
 export const ORDRE = ['drums', 'bass', 'other', 'vocals'] as const; export type Quatre = [Int16Array, Int16Array][];
@@ -14,9 +14,9 @@ export function pose(q: Quatre, n: number, i: number, y: Int16Array, bout: (Int1
 async function lis(rep: Response, all: number, dl?: Suivi['dl']) { if (!rep.ok || !rep.body) throw new Souci('reseau', 'HTTP ' + rep.status); const o = new Uint8Array(all), q = rep.body.getReader(); let n = 0, t = 0; for (;;) { const { done, value } = await q.read(); if (done) break; if (n + value.length > all) throw new Souci('empreinte'); o.set(value, n); n += value.length; if (performance.now() - t > 100) { t = performance.now(); dl?.(n, all); } } if (n !== all) throw new Souci('empreinte'); dl?.(n, all); return o; }
 let petit: Uint8Array | null = null;
 async function poids(grand: boolean, s: Suivi) { if (!grand) { if (petit) return petit; const r = await fetch(new URL('modeles/pistes-4.bin', document.baseURI), { signal: s.stop }).catch(() => null); if (!r?.ok) { s.stop.throwIfAborted(); throw new Souci('petit'); } return (petit = new Uint8Array(await r.arrayBuffer())); }
-  const box = await caches.open(CACHE).catch(() => null), old = await box?.match(GRAND.url).catch(() => undefined); if (old) { const b = new Uint8Array(await old.arrayBuffer()); if (b.length === GRAND.octets) return b; await box!.delete(GRAND.url); }
+  const box = await boite(CACHE), old = await box?.match(GRAND.url).catch(() => undefined); if (old) { const b = new Uint8Array(await old.arrayBuffer()); if (b.length === GRAND.octets) return b; await box!.delete(GRAND.url); }
   let b: Uint8Array<ArrayBuffer>; try { b = await lis(await fetch(GRAND.url, { credentials: 'omit', signal: s.stop }), GRAND.octets, s.dl); } catch (e) { s.stop.throwIfAborted(); throw e instanceof Souci && e.code !== 'reseau' ? e : new Souci('grand'); }
-  if ([...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('') !== GRAND.sha256) throw new Souci('empreinte'); await box?.put(GRAND.url, new Response(b)).catch(() => {}); return b; }
+  if ((await empreinte(b)) !== GRAND.sha256) throw new Souci('empreinte'); await box?.put(GRAND.url, new Response(b)).catch(() => {}); return b; }
 /** Nombre de fils : un cœur reste libre pour l'interface, et chacun demande 300 Mo (600 pour le grand modèle). */
 const fils = (grand: boolean, fen: number) => { const c = navigator.hardwareConcurrency || 2, m = (navigator as any).deviceMemory ?? (/Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? 4 : 8); return Math.max(1, Math.min(fen, c - 1, grand ? (m >= 8 ? 4 : m >= 4 ? 2 : 1) : m >= 8 ? 6 : m >= 4 ? 3 : 1)); };
 /** Le reste est ce qu'il faut ajouter aux trois autres pistes pour redonner le morceau : ensemble, elles n'oublient rien. */

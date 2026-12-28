@@ -4,7 +4,8 @@ plugins { id 'com.android.application' }
 def racine = rootProject.projectDir.toPath().resolve('../..').normalize().toFile(), json = new groovy.json.JsonSlurper()
 def v = System.getenv('NEWLABS_VERSION') ?: json.parse(new File(racine, 'package.json')).version, n = v.tokenize('.').collect { it as int }
 def site = (System.getenv('NEWLABS_SERVER') ?: json.parse(new File(racine, 'newlabs.config.json')).serveur ?: '').replaceAll('/+$', '')
-// Sans adresse en HTTPS, l'application embarque une copie du même site : le studio marche, la communauté reste masquée.
+// En « http:// », l'application embarque une copie du même site, et ce qui part vers le serveur est chiffré par la page (apps/web/src/enveloppe.ts). Le téléphone n'autorise le « http:// » que pour ce serveur.
+def clair = (site =~ /^http:\/\/([A-Za-z0-9.-]+)(:\d+)?$/).with { it.matches() ? it.group(1) : '' }
 if (!(site ==~ /https:\/\/[A-Za-z0-9.-]+(:\d+)?/)) site = ''
 def dist = new File(racine, 'apps/web/dist'), cle = System.getenv('NEWLABS_ANDROID_CLE')
 
@@ -18,6 +19,7 @@ android {
         versionName v
         versionCode n[0] * 10000 + n[1] * 100 + n[2]
         buildConfigField 'String', 'SITE', "\"${site}\""
+        buildConfigField 'boolean', 'CLAIR', "${!clair.isEmpty()}"
     }
     buildFeatures { buildConfig true }
     signingConfigs {
@@ -32,11 +34,12 @@ android {
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     androidResources { noCompress 'mp3', 'wasm', 'bin', 'onnx', 'woff2', 'webp' }
-    sourceSets { main { assets.srcDirs = site ? [] : [layout.buildDirectory.dir('site').get().asFile] } }
+    sourceSets { main { res.srcDirs += layout.buildDirectory.dir('reseau').get().asFile; assets.srcDirs = site ? [] : [layout.buildDirectory.dir('site').get().asFile] } }
     lint { abortOnError true; disable 'SetJavaScriptEnabled', 'GradleDependency', 'NewerVersionAvailable', 'AndroidGradlePluginVersion', 'OldTargetApi' }
 }
 dependencies { implementation 'androidx.webkit:webkit:1.14.0' }
 
 tasks.register('copieSite', Sync) { onlyIf { !site }; from dist; into layout.buildDirectory.dir('site/site'); doFirst { if (!new File(dist, 'index.html').exists()) throw new GradleException('Compile d’abord le site : npm run build:app') } }
-tasks.named('preBuild') { dependsOn 'copieSite' }
-println "NewLabs ${v} pour Android, ${site ? 'site : ' + site : 'site embarqué'}"
+tasks.register('reseau') { inputs.property('clair', clair); def f = layout.buildDirectory.file('reseau/xml/reseau.xml'); outputs.file(f); doLast { f.get().asFile.text = """<?xml version="1.0" encoding="utf-8"?>\n<network-security-config><base-config cleartextTrafficPermitted="false" />${clair ? "<domain-config cleartextTrafficPermitted=\"true\"><domain includeSubdomains=\"false\">${clair}</domain></domain-config>" : ''}</network-security-config>\n""" } }
+tasks.named('preBuild') { dependsOn 'copieSite', 'reseau' }
+println "NewLabs ${v} pour Android, ${site ? 'site : ' + site : 'site embarqué' + (clair ? ', serveur chiffré par la page : ' + clair : '')}"

@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private View panne;
     private String site;
+    private String serveurEssai = "";
     private boolean rate;
     private long dernierRetour;
     private PermissionRequest demandeMicro;
@@ -73,7 +74,7 @@ public class MainActivity extends Activity {
         super.onCreate(etat);
         site = BuildConfig.SITE.isEmpty() ? LOCAL : BuildConfig.SITE;
         // Version d'essai : l'essai automatique choisit l'adresse. La version publiée ignore ce paramètre.
-        if (BuildConfig.DEBUG) { WebView.setWebContentsDebuggingEnabled(true); String s = getIntent().getStringExtra("site"); if (s != null) site = s; }
+        if (BuildConfig.DEBUG) { WebView.setWebContentsDebuggingEnabled(true); String s = getIntent().getStringExtra("site"); if (s != null) site = s; s = getIntent().getStringExtra("serveur"); if (s != null) serveurEssai = s; }
         racine = new FrameLayout(this);
         racine.setOnApplyWindowInsetsListener((v, i) -> { marges(v, i); return i; });
         setContentView(racine);
@@ -104,7 +105,7 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(Color.TRANSPARENT);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); s.setSupportMultipleWindows(false); s.setTextZoom(100);
+        s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); s.setAllowFileAccess(false); s.setAllowContentAccess(false); /* un serveur en « http:// » : la page chiffre elle-même, et reseau.xml n'autorise que lui */ s.setMixedContentMode(BuildConfig.CLAIR || BuildConfig.DEBUG ? WebSettings.MIXED_CONTENT_ALWAYS_ALLOW : WebSettings.MIXED_CONTENT_NEVER_ALLOW); s.setSupportMultipleWindows(false); s.setTextZoom(100);
         s.setUserAgentString(s.getUserAgentString() + " NewLabsAndroid/" + BuildConfig.VERSION_NAME);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
         web.addJavascriptInterface(new Pont(), "NewLabsAndroid");
@@ -199,6 +200,9 @@ public class MainActivity extends Activity {
         private final Map<String, Object[]> ouverts = new ConcurrentHashMap<>();
 
         @JavascriptInterface public void ouvre(String u) { if (u != null && u.startsWith("https://")) runOnUiThread(() -> dehors(Uri.parse(u))); }
+
+        /** Le serveur de l'essai automatique. Toujours vide dans la version publiée. */
+        @JavascriptInterface public String serveurEssai() { return BuildConfig.DEBUG ? serveurEssai : ""; }
 
         @JavascriptInterface public String debut(String nom, String mime) {
             try {

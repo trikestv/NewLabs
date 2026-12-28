@@ -26,7 +26,7 @@ Studio de musique gratuit, en site web, en application Windows et en application
 - **Séparation IA** (voix et instrumental, 4 ou 6 pistes, deux qualités) et **détection d'accords** (écoute rapide ou précise), sur l'appareil, sur tous les cœurs, avec exports.
 - **Mastering** : 8 styles calés en LUFS.
 - **Lecteur** : bibliothèque, file d'attente, playlists, favoris, pochettes, commandes du clavier et du téléphone. **Platines** : deux morceaux calés sur les temps, égaliseur, filtre, écho, boucles, repères, enregistrement du mix.
-- **Compte** (quand le serveur NewLabs est en ligne) : par Google, Discord ou avec un mot de passe, avec un nom, une photo et un identifiant unique. Le studio marche sans compte ; l'assistant, la séparation et les accords en demandent un.
+- **Compte** : bouton **Connexion** en haut à droite de l'accueil, dans les applications comme sur le site. Avec un mot de passe, ou par Google et Discord si le serveur a le HTTPS, avec un nom, une photo et un identifiant unique. Le studio marche sans compte ; l'assistant, la séparation et les accords en demandent un.
 - **Collaborer** (menu ☰ du studio) : on invite quelqu'un par son identifiant, il reçoit une notification, accepte, et ouvre le projet quand il veut. Chacun voit en direct ce que fait l'autre : souris, piste, clips choisis, effet réglé, barre de lecture, et chaque geste en toutes lettres (« Ilyès a coupé un clip sur Cloches »).
 - **Découverte** : un projet par écran, à faire défiler, avec ses pistes dessinées. On écoute, on aime, on commente, et on ouvre une copie dans son studio si l'auteur l'a permis.
 - **Communauté** : profils, publications, commentaires, abonnements, messages, groupes, défis et concours, offres de sons et de services.
@@ -41,7 +41,7 @@ Le détail des 50 domaines travaillés, avec ce qui manque, est dans [AMELIORATI
 
 ## Pas encore fait
 
-- **Comptes, Découverte et Collaborer** : essayés de bout en bout avec un vrai serveur et un faux Google. Ils apparaîtront dans les applications quand le serveur aura un nom de domaine et le HTTPS, puis ses clés Google et Discord ([docs/SERVEUR.md](docs/SERVEUR.md), chapitres 2 et 4). D'ici là, les outils IA restent ouverts sans compte.
+- **Comptes, Découverte et Collaborer** : prêts dans les applications, sans HTTPS ni nom de domaine. Il faut que le serveur tourne : **[docs/LANCER_LE_SERVEUR.md](docs/LANCER_LE_SERVEUR.md)**, pas à pas. Tant qu'il est éteint, les outils IA restent ouverts sans compte. « Continuer avec Google » demande un nom de domaine et le HTTPS, parce que Google l'exige ; le micro sur le site aussi, parce que les navigateurs l'exigent.
 - **Vente de Premium** : le paiement par virement est prêt et essayé de bout en bout, sauf avec un vrai compte en banque. Il manque l'IBAN, à saisir dans l'administration, et un vendeur déclaré ([docs/SERVEUR.md](docs/SERVEUR.md)). Personne ne prélève l'argent à ta place : tu confirmes les virements reçus, à la main ou avec le relevé de ta banque.
 - **Signature de l'exe** : Windows SmartScreen affiche un avertissement. La demande de certificat gratuit est prête, elle doit être faite par le propriétaire du dépôt ([docs/SIGNATURE.md](docs/SIGNATURE.md)).
 - **Google Play et application iPhone** : l'APK est joint aux releases, hors du magasin. Sur iPhone, le site s'installe sur l'écran d'accueil ; une application y demanderait un compte développeur Apple payant sans rien ajouter.
@@ -68,14 +68,15 @@ Tout est en JavaScript et tient dans une commande, avec Node 22.13 ou plus réce
 node server.js
 ```
 
-Elle lance le site, les comptes, le HTTPS avec son certificat, les sauvegardes de nuit, et relance le serveur s'il tombe. Ailleurs que dans ce dépôt, `server.js` seul suffit : il va chercher le reste dans la dernière version. Base SQLite, fichiers sur le disque, aucun service extérieur obligatoire.
+Elle lance le site, les comptes, les sauvegardes de nuit, et relance le serveur s'il tombe. Ni nom de domaine ni HTTPS ne sont nécessaires : les applications chiffrent elles-mêmes leurs échanges ; si tu en as un, elle s'occupe aussi du certificat. Ailleurs que dans ce dépôt, `server.js` seul suffit : il va chercher le reste dans la dernière version. Base SQLite, fichiers sur le disque, aucun service extérieur obligatoire.
 
-- Installation, HTTPS, sauvegardes, virements, dépannage : **[docs/SERVEUR.md](docs/SERVEUR.md)**.
+- **Pas à pas pour débuter, avec Pterodactyl, Windows ou Linux : [docs/LANCER_LE_SERVEUR.md](docs/LANCER_LE_SERVEUR.md)**.
+- Tous les réglages, HTTPS, sauvegardes, virements, dépannage : **[docs/SERVEUR.md](docs/SERVEUR.md)**.
 - API : **[docs/API.md](docs/API.md)**.
 - Le son, ses pannes possibles et leurs essais : **[docs/SON.md](docs/SON.md)**.
 - Application Android, signature, Google Play : **[apps/android/README.md](apps/android/README.md)**.
 
-L'adresse du serveur est écrite une seule fois, dans [`newlabs.config.json`](newlabs.config.json) (ou dans la variable `NEWLABS_SERVER` à la compilation) : le site et les deux applications la lisent là. Les utilisateurs ne la voient jamais. Une adresse publique sans HTTPS est ignorée, et la communauté reste masquée : un mot de passe y passerait en clair.
+L'adresse du serveur est écrite une seule fois, dans [`newlabs.config.json`](newlabs.config.json) (ou dans la variable `NEWLABS_SERVER` à la compilation) : le site et les deux applications la lisent là. Les utilisateurs ne la voient jamais. `https://…` ou `http://adresse:port` conviennent. En `http://`, tout passe par un canal chiffré ([docs/API.md](docs/API.md)) ; ajoute `"cle"`, la clé publique écrite par le serveur à son démarrage, pour que personne ne puisse se faire passer pour lui, même à la première connexion.
 
 ## Tester
 
@@ -152,7 +153,7 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 - `mesure.ts` et `analyse.ts` : chaque piste est rendue à part par le vrai moteur, puis mesurée ; les conseils sont des seuils sur ces mesures.
 - `compo.ts` exécute les trois réseaux, `composer.ts` les relie au projet. Fabrication : [tools/compo](tools/compo/README.md).
 - `dj.ts` : platines, en Web Audio. `joue.ts` : lecteur et bibliothèque.
-- `net.ts`, `duo.ts`, `publier.ts` : liaison avec le serveur, projets à plusieurs, publication. `Premium.tsx` : formules, paiement, espace abonné. `Admin.tsx` : administration, chargée seulement pour l'équipe.
+- `net.ts`, `duo.ts`, `publier.ts` : liaison avec le serveur, projets à plusieurs, publication. `lien.ts` choisit le chemin (HTTPS direct, ou canal chiffré en `http://`), `enveloppe.ts` chiffre, `apps/server/src/canal.js` déchiffre. Dans l'exe, `reseau.rs` porte ces paquets, parce que WebView2 interdit le `http://` à une page sûre ; sur Android, `reseau.xml`, écrit à la compilation, n'autorise que ce serveur. `Premium.tsx` : formules, paiement, espace abonné. `Admin.tsx` : administration, chargée seulement pour l'équipe.
 - Côté serveur : `abo.js` (formules, droits, codes, commandes), `virement.js` (IBAN, QR code), `admin.js`, `db.js` (migrations), `outils.js` (sauvegarde). Autour : `server.js`, `lance.js` (surveillance), `certificat.js` (HTTPS), `reglages.js`. Un droit se vérifie toujours là, jamais dans l'interface.
 - `pwa.ts` et `sw.js` : installation et hors connexion.
 

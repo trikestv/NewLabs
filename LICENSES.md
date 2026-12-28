@@ -89,12 +89,13 @@ Texte de la licence MIT, valable pour ces modèles, avec leurs mentions : « Cop
 | @breezystack/lamejs | export MP3 | LGPL-3.0 (module séparé, chargé à la demande) |
 | Mediabunny | export OGG et M4A | MPL-2.0 (module séparé, chargé à la demande) |
 | ws | liaisons directes du serveur | MIT |
+| @noble/ciphers, @noble/curves, @noble/hashes (Paul Miller) | canal chiffré quand le serveur n'a pas de HTTPS | MIT |
 | ONNX Runtime Web (Microsoft) | exécute le modèle de séparation | MIT |
 | Inter, JetBrains Mono | polices | SIL OFL 1.1 |
 | Tauri 2, tauri-plugin-dialog | application Windows | MIT ou Apache-2.0 |
 | wasapi, libloading, base64, serde | carte son, plugins et réglages dans l'application Windows | MIT, ISC ou Apache-2.0 |
 | tauri-plugin-single-instance | une seule fenêtre, ouverture des fichiers | MIT ou Apache-2.0 |
-| ureq, native-tls, sha2, miniz_oxide | mises à jour de l'application Windows | MIT ou Apache-2.0 |
+| ureq, native-tls, sha2, miniz_oxide | mises à jour de l'application Windows, liaison avec le serveur | MIT ou Apache-2.0 |
 | vst3 (coupler-rs), en-têtes VST 3 de Steinberg | plugins VST3 dans l'application Windows, plugin NewLabs | MIT |
 | androidx.webkit | application Android | Apache-2.0 |
 | percent-encoding | noms de fichiers | MIT ou Apache-2.0 |

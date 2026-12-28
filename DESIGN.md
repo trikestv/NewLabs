@@ -42,7 +42,7 @@ Inter pour tout, JetBrains Mono pour les valeurs. Titre de page 26 à 34 px, tit
 | Assistant du studio | `.side.as` (`Assist.tsx`) : ce qui est fait porte une coche verte, ce qui est proposé attend un bouton |
 | Platine, table de mixage | `.deck`, `.djm` (`Dj.tsx`) |
 | Fiche de morceau, de personne | `.post`, `Avatar` (`Communaute.tsx`) |
-| Connexion, porte des outils IA | `Connexion`, `Porte` (`Compte.tsx`) : ce qui demande un compte le dit à sa place, sans masquer le reste |
+| Connexion, porte des outils IA | `HautCompte` : le bouton en haut à droite de l’accueil, puis la photo et le nom. `Connexion`, `Porte` (`Compte.tsx`) : ce qui demande un compte le dit à sa place, sans masquer le reste |
 | Quelqu'un d'autre dans le projet | `Duo.tsx` : une couleur par personne (jamais le violet), la même partout : photo, souris, clip, piste, barre de lecture. Son geste s'écrit en bas à gauche et s'efface |
 | Projet à découvrir | `.dsl` (`Decouverte.tsx`) : un par écran, ses vraies pistes dessinées |
 | Travail long | `.iaprog` sur sa page, `Tasks` ailleurs, puis un message à la fin |

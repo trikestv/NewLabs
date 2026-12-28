@@ -1,14 +1,14 @@
 // Guitare et piano, hors du fil principal : seconde étape de la séparation. Le réseau tourne sur la carte graphique si elle est utilisable, sinon sur le processeur.
 import * as ort from 'onnxruntime-web/webgpu'; import mjs from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url'; import wasm from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
-import { HOP, ispec, NB, partage, run, spec } from './separation.ts';
+import { boite, empreinte } from './secours.ts'; import { HOP, ispec, NB, partage, run, spec } from './separation.ts';
 export type Ask = { l: Float32Array; r: Float32Array; /** ce que la première étape n'a pas rangé : c'est lui qu'on partage */ reste: [Int16Array, Int16Array]; pistes: string[]; eng: 'auto' | 'gpu' | 'cpu'; base: string; /** cœurs de la machine */ cores: number; file?: ArrayBuffer | null };
 export type Say = { t: 'dl'; n: number; all: number } | { t: 'prep' } | { t: 'eng'; gpu: boolean; th: number } | { t: 'part'; at: number; s: [Int16Array, Int16Array][] } | { t: 'prog'; p: number; s: number } | { t: 'done' } | { t: 'err'; code: string; msg: string };
 const say = (m: Say, tr: Transferable[] = []) => (self as any).postMessage(m, tr); class Err extends Error { constructor(public code: string, m = code) { super(m); } }
 const CACHE = 'newlabs-modeles'; type Card = { url: string; octets: number; sha256: string; fenetre: number; pistes: string[] };
-const good = async (b: ArrayBuffer, c: Card) => b.byteLength === c.octets && [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('') === c.sha256;
+const good = async (b: ArrayBuffer, c: Card) => b.byteLength === c.octets && (await empreinte(b)) === c.sha256;
 /** Le modèle : fichier choisi à la main, copie gardée sur l'appareil, ou téléchargement. Toujours vérifié par son empreinte. */
 async function weights(c: Card, file?: ArrayBuffer | null): Promise<Uint8Array> {
-  const box = await caches.open(CACHE).catch(() => null), keep = (b: ArrayBuffer) => box?.put(c.url, new Response(b.slice(0))).catch(() => {});
+  const box = await boite(CACHE), keep = (b: ArrayBuffer) => box?.put(c.url, new Response(b.slice(0))).catch(() => {});
   if (file) { if (!(await good(file, c))) throw new Err('mauvais-fichier'); await keep(file); return new Uint8Array(file); }
   const old = await box?.match(c.url).catch(() => undefined); if (old) { const b = await old.arrayBuffer(); if (b.byteLength === c.octets) return new Uint8Array(b); await box!.delete(c.url); }
   let r: Response; try { r = await fetch(c.url, { credentials: 'omit' }); } catch { throw new Err('reseau'); } if (!r.ok || !r.body) throw new Err('reseau', 'HTTP ' + r.status);

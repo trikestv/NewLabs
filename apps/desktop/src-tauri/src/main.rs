@@ -1,6 +1,6 @@
 // Pas de console en version finale sous Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-mod maj; mod ouvre; mod plugin; mod separe; mod son; mod sounds; mod vst;
+mod maj; mod ouvre; mod plugin; mod reseau; mod separe; mod son; mod sounds; mod vst;
 use std::{fs::File, io::Write, path::PathBuf, sync::Mutex};
 use tauri::{ipc::{InvokeBody, Request, Response}, AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
@@ -105,6 +105,7 @@ fn main() {
         // en premier : une seconde NewLabs donne ses fichiers à celle qui tourne, puis se ferme
         .plugin(tauri_plugin_single_instance::init(|app, args, dossier| ouvre::encore(app, args, dossier)))
         .plugin(tauri_plugin_dialog::init())
+        .register_asynchronous_uri_scheme_protocol("reseau", |_, q, rend| reseau::porte(q, rend))
         .manage(Saving::default()).manage(son::Son::default()).manage(vst::Vst::default()).manage(separe::Separe::default()).manage(maj::Maj::default()).manage(ouvre::Demandes::default())
         .setup(|app| { ouvre::depart(app.handle()); if let Some(w) = app.get_webview_window("main") { tient(&w); #[cfg(windows)] big_icon(&w); } Ok(()) })
         .invoke_handler(tauri::generate_handler![ouvre::ouvre_prend, save_file, save_open, save_chunk, save_close, sound_folders, add_sound_folders, remove_sound_folder, scan_sound_folder, read_sound, open_web, son::moteur_appareils, son::moteur_ouvre, son::moteur, son::moteur_micro, son::moteur_ferme, son::moteur_rendu, son::moteur_avance, vst::vst_liste, vst::vst_avance, vst::vst_dossier, vst::vst_charge, vst::vst_libere, vst::vst_reglages, vst::vst_regle, vst::vst_etat, vst::vst_changes, vst::vst_fenetre, plugin::plugin_etat, plugin::plugin_change, plugin::presets_lis, plugin::presets_ecris, separe::separe_dispo, separe::separe_modele, separe::separe_modele_pose, separe::separe_prend, separe::separe_son, separe::separe_lance, separe::separe_avance, separe::separe_lis, separe::separe_arrete, maj::maj_cherche, maj::maj_prend, maj::maj_avance, maj::maj_installe])

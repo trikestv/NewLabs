@@ -1,5 +1,7 @@
 # Installer et entretenir le serveur NewLabs
 
+**Tu débutes ? [LANCER_LE_SERVEUR.md](LANCER_LE_SERVEUR.md) explique tout pas à pas. Cette page donne tous les réglages.**
+
 Un seul serveur gère les comptes, la communauté, les projets à plusieurs et Premium. Le site, l'application Windows et l'application Android parlent tous à lui. Tout est en JavaScript et tout part d'un fichier : `server.js`. Il faut seulement [Node](https://nodejs.org) 22.13 ou plus récent. Pas de Docker, pas de script à lancer à côté, pas de base de données à installer.
 
 ## 1. Installer
@@ -11,7 +13,7 @@ Un seul serveur gère les comptes, la communauté, les projets à plusieurs et P
    node server.js
    ```
 
-Il télécharge le reste (environ 230 Mo), contrôle son empreinte, pose quatre questions et démarre. Si la machine ne peut pas télécharger, déballe `NewLabs-Serveur.zip` à la main dans ce dossier : c'est la même chose.
+Il télécharge le reste (environ 230 Mo), contrôle son empreinte, pose deux questions et démarre. Si la machine ne peut pas télécharger, déballe `NewLabs-Serveur.zip` à la main dans ce dossier : c'est la même chose.
 
 ### Chez un hébergeur avec un panneau (Pterodactyl et cousins)
 
@@ -20,13 +22,20 @@ Aucun accès à la machine n'est nécessaire, tout se fait dans le panneau.
 1. **Démarrage** : image Node 22 ou 24, fichier principal `server.js`. Laisse vides les variables des paquets npm.
 2. **Fichiers** (ou WinSCP) : envoie seulement `server.js`, pas le code du dépôt. Il faut environ 800 Mo libres le temps de l'installation, 300 ensuite.
 3. **Démarrer**. Le reste se télécharge tout seul. Le port du panneau (`SERVER_PORT`) est pris tout seul aussi.
-4. Ouvre `config.json`, apparu dans les fichiers : domaine, pseudo d'administrateur, HTTPS (chapitre 2). Enregistre, puis redémarre.
+4. C'est tout. Ouvre l'adresse affichée dans la console. `config.json`, apparu dans les fichiers, n'a pas besoin d'être modifié.
 
-S'il manque des fichiers, après un transfert coupé par exemple, `server.js` reprend le paquet complet au démarrage, sans toucher à `config.json` ni à `donnees`. Les commandes se tapent dans l'onglet **Console** du panneau : `etat`, `sauvegarde`, `verifie`, `restaure`, `maj`, `stop`.
+S'il manque des fichiers, après un transfert coupé par exemple, `server.js` reprend le paquet complet au démarrage, sans toucher à `config.json` ni à `donnees`. Les commandes se tapent dans l'onglet **Console** du panneau : `etat`, `admin ton_pseudo`, `sauvegarde`, `verifie`, `restaure`, `maj`, `stop`.
 
-## 2. Le domaine et le HTTPS
+### Sans HTTPS : ce qui protège les comptes
 
-Les comptes exigent le HTTPS : sans lui, le serveur ferme son API et les applications masquent la communauté. Un certificat demande un nom de domaine, pas seulement une adresse IP. Crée un enregistrement DNS `A` qui pointe vers le serveur (ici `193.160.130.52`), puis choisis le `mode` dans `config.json` :
+Une adresse comme `http://193.160.130.52:1506` suffit. L'application et le serveur se mettent d'accord sur des clés jetables (X25519), puis scellent chaque échange (ChaCha20-Poly1305) : mots de passe, messages, projets et fichiers envoyés ne sont pas lisibles en route, et une demande recopiée est refusée. Le serveur garde sa clé dans `donnees/canal.json` ; chaque appareil la retient à la première connexion et prévient si elle change. Deux limites, à connaître :
+
+- **La toute première connexion d'un appareil** fait confiance au serveur qui répond. Pour fermer ce trou, recopie la « clé publique » affichée au démarrage dans `newlabs.config.json` (`"cle": "…"`) : elle part dans la version suivante des applications.
+- **Le site ouvert dans un navigateur** est lui-même envoyé sans protection : quelqu'un placé sur le même réseau pourrait le modifier. Les applications n'ont pas ce défaut.
+
+## 2. Facultatif : un nom de domaine et le HTTPS
+
+Ils ne servent qu'à trois choses : enregistrer au micro depuis le site (les navigateurs l'interdisent sans HTTPS), « Continuer avec Google » ou Discord, et retirer la mention « Non sécurisé » du navigateur. Si ce réglage est incomplet, le serveur démarre quand même, sans HTTPS, et dit pourquoi. Crée un enregistrement DNS `A` qui pointe vers le serveur (ici `193.160.130.52`), puis choisis le `mode` dans `config.json` :
 
 | Mode | Quand | Ce qu'il faut |
 | --- | --- | --- |
@@ -35,7 +44,7 @@ Les comptes exigent le HTTPS : sans lui, le serveur ferme son API et les applica
 | `cloudflare` | **un seul port** et un nom de domaine à toi, ou port 80 fermé | le domaine géré par Cloudflare (gratuit) et un jeton avec le droit « Zone, DNS, Modifier » sur ce domaine |
 | `fichiers` | tu as déjà un certificat | les chemins `certificat` et `cle`. S'ils changent, ils sont relus dans l'heure |
 | `proxy` | un proxy HTTPS ou un tunnel est déjà devant | qu'il transmette `X-Forwarded-For`, `X-Forwarded-Proto` et les WebSockets, et accepte des envois de 210 Mo |
-| `non` | essai chez soi | la communauté ne marche que sur la machine et son réseau |
+| `non` | par défaut | rien : les échanges passent par le canal chiffré |
 
 Pour `193.160.130.52:1506`, le plus simple est `duckdns`, gratuit :
 
@@ -68,10 +77,10 @@ L'adresse devient `https://studio.exemple.fr:1506`. Dans Cloudflare, laisse l'en
 
 ## 3. Juste après
 
-1. Ouvre ton adresse et crée tout de suite le compte donné dans `admin` : il devient administrateur.
+1. Ouvre ton adresse et crée ton compte, puis tape `admin ton_pseudo` dans la console du serveur : il devient administrateur.
 2. Sur ta propre machine Linux : `sudo node server.js service`. NewLabs démarre avec la machine, sous ton compte et sans droits d'administrateur.
 3. Pare-feu, avec `ufw` : `ufw allow OpenSSH`, puis les ports utiles (`80` et `443`, ou le tien), puis `ufw enable`. Autorise SSH **avant** d'activer, sinon tu perds l'accès.
-4. Donne l'adresse aux applications : écris-la dans `newlabs.config.json` et pousse, ou crée la variable `NEWLABS_SERVER` du dépôt (GitHub, Settings, Secrets and variables, Actions, Variables). La version suivante de l'exe et de l'APK s'y relie. Personne n'a d'adresse à saisir.
+4. Donne l'adresse aux applications : écris-la dans `newlabs.config.json` et pousse, ou crée la variable `NEWLABS_SERVER` du dépôt (GitHub, Settings, Secrets and variables, Actions, Variables). `http://193.160.130.52:1506` y est déjà. La version suivante de l'exe et de l'APK s'y relie. Personne n'a d'adresse à saisir.
 
 ## 4. « Continuer avec Google » et Discord
 
@@ -106,13 +115,13 @@ NewLabs ne reçoit ni mot de passe ni adresse e-mail. La connexion s'ouvre dans 
 | `node server.js maj` | sauvegarde, prend la dernière version, redémarre. Si elle ne démarre pas, l'ancienne revient avec ses données |
 | `node server.js config` | repose les questions |
 
-Dans la console d'un hébergeur, tape simplement `etat`, `sauvegarde`, `verifie`, `restaure`, `maj` ou `stop`. Le journal est dans `journal/`, un fichier par jour, quatorze jours gardés. L'onglet **Administration** de la communauté montre aussi l'état, les erreurs, le stockage, les membres, les signalements, les virements et le journal des décisions.
+Dans la console d'un hébergeur, tape simplement `etat`, `admin ton_pseudo`, `sauvegarde`, `verifie`, `restaure`, `maj` ou `stop`. Le journal est dans `journal/`, un fichier par jour, quatorze jours gardés. L'onglet **Administration** de la communauté montre aussi l'état, les erreurs, le stockage, les membres, les signalements, les virements et le journal des décisions.
 
 ## `config.json`
 
 | Réglage | Rôle | Défaut |
 | --- | --- | --- |
-| `domaine`, `port`, `admin`, `https` | voir plus haut | port `443` en HTTPS, `8787` sinon |
+| `domaine`, `port`, `admin`, `https` | voir plus haut | celui du panneau, sinon `443` en HTTPS, `8787` sans |
 | `donnees` | base, fichiers envoyés, certificat | `donnees` |
 | `sauvegarde.dossier`, `sauvegarde.heure` | où et quand | `sauvegardes`, `4` |
 | `espaceParCompteMo` | espace en ligne d'un compte gratuit | `2000` |
@@ -122,7 +131,7 @@ Une variable d'environnement passe avant le fichier : `NEWLABS_DOMAINE`, `PORT` 
 
 ## Sauvegardes et restauration
 
-- Une sauvegarde contient la base, tous les fichiers envoyés et le secret des liens privés. Les 14 dernières bases sont gardées ; un fichier déjà copié n'est pas recopié.
+- Une sauvegarde contient la base, tous les fichiers envoyés et les clés du serveur. Les 14 dernières bases sont gardées ; un fichier déjà copié n'est pas recopié.
 - **Copie le dossier `sauvegardes` sur une autre machine** : sur le même disque, il ne protège pas d'une panne de disque. Il contient des données personnelles, garde-le privé.
 - Nouvelle machine : installe comme au début, copie le dossier et `config.json`, puis `node server.js restaure /chemin/du/dossier`.
 
@@ -150,8 +159,9 @@ Une commande sans nouvelles s'efface après 7 jours, un virement annoncé après
 | « Le port 80 ne s'ouvre pas » | un autre site l'occupe : mode `proxy`, `duckdns` ou `cloudflare` ; droits manquants : `sudo node server.js service` |
 | « Il manque des fichiers du programme » | un `server.js` d'avant la 3.7 : remplace-le par celui de la dernière version, il reprend le reste |
 | « Plus de place sur le disque » | agrandis le disque du serveur, ou efface `.ancien` (la version d'avant) |
-| La communauté n'apparaît pas dans l'application | `NEWLABS_SERVER` absent à la compilation, ou adresse sans HTTPS |
-| « momentanément indisponible » | serveur arrêté : `node server.js etat`, puis `journal/` |
+| Pas de bouton Connexion dans l'application | version d'avant la 4.1, ou `newlabs.config.json` sans adresse |
+| « Le serveur NewLabs ne répond pas » | serveur arrêté ou port fermé : `node server.js etat`, puis `journal/` |
+| « Le serveur NewLabs a été réinstallé » | `donnees/canal.json` a disparu : remets une sauvegarde. Si tu n'as rien changé, méfie-toi : quelqu'un répond peut-être à sa place |
 | Virement reçu mais Premium absent | il attend ta confirmation dans Administration, Ventes |
 
 Chaque version est installée sur une machine neuve avant d'être publiée, avec Pebble, l'autorité d'essai de Let's Encrypt (`.github/workflows/serveur.yml`).

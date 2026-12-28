@@ -2,6 +2,7 @@
 // Posé seul dans un dossier vide, ce fichier va chercher le reste dans la dernière version publiée. Toutes les commandes : `node server.js aide`.
 import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { Readable } from 'node:stream'; import { fileURLToPath, pathToFileURL } from 'node:url';
 const [M, m] = process.versions.node.split('.').map(Number); if (M < 22 || (M === 22 && m < 13)) { console.error(`Il faut Node 22.13 ou plus récent (ici : ${process.versions.node}). https://nodejs.org`); process.exit(1); }
+/* Node prévient que sa base de données intégrée est récente : ce message n'aide personne ici. */ process.removeAllListeners('warning'); process.on('warning', w => { if (w.name !== 'ExperimentalWarning') console.error(String(w.stack ?? w)); });
 const ICI = path.dirname(fileURLToPath(import.meta.url)), PAQUET = 'NewLabs-Serveur.zip', PIECES = ['apps', 'docs', 'package.json', 'server.js'], ESSENTIEL = ['apps/server/src/lance.js', 'apps/server/src/main.js', 'apps/web/dist/index.html'];
 /** Où lire la dernière version : sa fiche d'abord, puis l'API de GitHub, qui refuse au-delà de 60 demandes par heure et par adresse IP (souvent partagée chez un hébergeur). */
 const SOURCES = process.env.NEWLABS_SOURCE?.split(' ') ?? ['https://github.com/trikestv/NewLabs/releases/latest/download/version.json', 'https://api.github.com/repos/trikestv/NewLabs/releases/latest'];

@@ -1,0 +1,5 @@
+// Une page ouverte en « http:// » est privée par le navigateur de WebCrypto, du cache de fichiers et du presse-papiers. Ces trois remplaçants donnent le même résultat.
+import { sha256 } from '@noble/hashes/sha2.js';
+export const empreinte = async (b: ArrayBuffer | Uint8Array<ArrayBuffer>) => [...(globalThis.crypto?.subtle ? new Uint8Array(await crypto.subtle.digest('SHA-256', b)) : sha256(b instanceof Uint8Array ? b : new Uint8Array(b)))].map(x => x.toString(16).padStart(2, '0')).join('');
+export const boite = async (nom: string): Promise<Cache | null> => (typeof caches === 'undefined' ? null : caches.open(nom).catch(() => null));
+export async function copie(x: string) { if (navigator.clipboard) return navigator.clipboard.writeText(x); const e = document.createElement('textarea'), la = document.activeElement as HTMLElement | null; e.value = x; e.style.cssText = 'position:fixed;opacity:0'; (document.querySelector('[role=dialog]') ?? document.body).append(e); e.select(); const ok = document.execCommand('copy'); e.remove(); la?.focus(); if (!ok) throw new Error('copie'); }

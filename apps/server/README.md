@@ -2,11 +2,11 @@
 
 Comptes, publications, messages, communautés, défis, projets à plusieurs, offres, Premium et modération. Un seul programme Node, une base SQLite, un dossier de fichiers. Il sert aussi le site.
 
-Sans lui, le studio marche quand même et la communauté n'apparaît pas. S'il tombe en panne, elle affiche « momentanément indisponible » et revient toute seule.
+Sans lui, le studio marche quand même et la communauté n'apparaît pas. S'il tombe en panne, l'application le dit et se rebranche toute seule.
 
 ## Lancer
 
-**En ligne**, sur un vrai serveur : `node server.js`, à la racine. HTTPS, sauvegardes, surveillance, virements et dépannage sont expliqués dans [docs/SERVEUR.md](../../docs/SERVEUR.md).
+**En ligne**, sur un vrai serveur : `node server.js`, à la racine. Pas à pas : [docs/LANCER_LE_SERVEUR.md](../../docs/LANCER_LE_SERVEUR.md). Tous les réglages : [docs/SERVEUR.md](../../docs/SERVEUR.md).
 
 **Sur ta machine**, pour développer (Node 22.13 ou plus) :
 
@@ -15,7 +15,7 @@ npm install && npm run build
 NEWLABS_ADMIN=ton_pseudo npm start -w @newlabs/server     # http://localhost:8787
 ```
 
-Le compte créé avec le pseudo de `NEWLABS_ADMIN` est administrateur. Hors de la machine et du réseau local, l'API exige le HTTPS.
+Le compte créé avec le pseudo de `NEWLABS_ADMIN` est administrateur. Hors de la machine et du réseau local, l'API exige le HTTPS ou le canal chiffré (`src/canal.js`).
 
 L'API est décrite dans [docs/API.md](../../docs/API.md), écrite à partir des routes : `node tools/api-doc.mjs` la refait.
 
@@ -40,7 +40,7 @@ L'API est décrite dans [docs/API.md](../../docs/API.md), écrite à partir des 
 ## Données
 
 - `donnees/newlabs.db` : la base. `donnees/fichiers` : sons, images, vidéos. `donnees/sauvegardes` : une copie de la base par jour, sept jours gardés. Pour tout sauver, fichiers compris : `node server.js sauvegarde`.
-- `donnees/secret` signe les liens privés. Ne le partage pas.
+- `donnees/secret` signe les liens privés, `donnees/canal.json` est la clé du canal chiffré. Ne les partage pas. Ils suivent les sauvegardes.
 - Pas d'e-mail demandé : un compte perdu se récupère avec un des six codes de secours donnés à l'inscription.
 
 ## Sécurité
