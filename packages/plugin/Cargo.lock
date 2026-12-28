@@ -607,7 +607,7 @@ version = "1.0.0"
 
 [[package]]
 name = "newlabs-plugin"
-version = "3.7.1"
+version = "3.8.0"
 dependencies = [
  "newlabs-dsp",
  "raw-window-handle",
