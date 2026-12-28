@@ -14,6 +14,8 @@ Studio de musique gratuit, en site web, en application Windows et en application
 - **Moteur audio direct** (application Windows) : relié à la carte son par WASAPI, en partagé ou en exclusif, paquets de 64 à 1024 échantillons, micro suivi à l'échantillon.
 - **Plugins VST3** (application Windows, 64 bits) : effets et instruments, fenêtre du plugin, réglages gardés dans le projet, retard compensé, export compris.
 - **NewLabs dans FL Studio** (Windows, 64 bits) : un plugin VST3 avec les mêmes effets, tes presets et les effets de tes pistes NewLabs. Entrée sidechain, tous les réglages automatisables. L'application l'installe depuis ses Paramètres ; il marche aussi dans les autres logiciels VST3.
+- **Petits ordinateurs** : les pistes muettes ne calculent plus leurs effets, l'écran n'est redessiné que si quelque chose bouge, et l'affichage s'allège seul (Paramètres, Confort, Affichage). La fenêtre s'adapte aux écrans dès 1024 × 552.
+- **Fichiers de projet** : `.newlabs` et `.nlpreset` ont leur icône et s'ouvrent d'un double-clic sur Windows.
 - **Importer un preset** : fichier `.nlpreset`, ou liste d'effets et de réglages collée, en français ou en anglais, même copiée depuis des captures d'un autre logiciel. Chaque preset s'exporte en fichier.
 - **Presets partagés** entre le site, l'application et le plugin : par un fichier de l'ordinateur, et par le compte quand le serveur est en ligne.
 - **90 effets**, dont [12 inventions NewLabs](INVENTIONS.md), 159 presets modifiables, correction de justesse, réduction de bruit, sidechain, bus et envois.
@@ -159,6 +161,9 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 
 - `packages/plugin` : `rack.rs` (le son, par paquets de 128 comme l'application, donc le même résultat), `modele.rs` (l'état, les numéros de réglages vus par le logiciel : ne jamais les changer, les projets les enregistrent), `pont.rs` (messages avec la page), `vst.rs`, `fenetre.rs` (WebView2).
 - La page est `apps/web/plugin.html` et `src/plugin` : les cartes d'effets du studio, reliées au plugin au lieu du moteur de la page (`host.dehors`). `npm run build:vst3` la compile, puis la range dans le plugin.
+- Affichage : `allure.ts` tient la seule boucle d'image du studio. Passe par `useFrame`, `useMeter` ou `chaqueImage`, et écris avec `ecris` et `pose`, qui ne touchent la page que si la valeur change. Moteur : `set_repos` fait dormir une piste muette depuis douze secondes, en écoute seulement ; l'export calcule tout.
+- Fichiers Windows : icônes dessinées par `tools/logo/build_fichiers.py`, association dans `apps/desktop/src-tauri/fichiers.nsh`, ouverture dans `ouvre.rs`.
+- Plugin et rendu : un logiciel réinitialise le plugin au début et à la fin d'un rendu, sans changer de fréquence ; `frequence` renvoie donc toujours la chaîne entière (`packages/plugin/tests/rendu.rs`).
 - Import et export de presets : `echange.ts` lit et écrit (fichier, liste, JSON d'un autre logiciel), `Echange.tsx` montre. Pour qu'un nouveau mot soit reconnu : `MOTS` pour un effet, `REGLE` pour un réglage. Un plugin VST3 n'est jamais lu depuis un fichier reçu.
 - Presets : `commun.ts` réunit deux copies sans rien perdre (dates et suppressions), `partage.ts` les fait circuler. Fichier commun : `%APPDATA%\NewLabs\presets.json`. Compte : route `/me/presets`.
 - L'application contient le plugin et le copie dans `C:\Program Files\Common Files\VST3` (`apps/desktop/src-tauri/src/plugin.rs`), avec l'accord de Windows. Un logiciel ouvert ne gêne pas la mise à jour.

@@ -29,8 +29,8 @@ impl Partage {
     /// Ce que la page vient de bouger, et rien d'autre : une automation qui joue ailleurs dans la chaîne n'est pas dérangée. Renvoie les réglages vraiment changés.
     pub fn regle(&self, l: &[(usize, f32)], pre: Option<String>, sc: &[i32]) -> Vec<(usize, f32)> { self.absorbe(); let mut m = self.verrou(); let mut o = vec![]; for &(r, v) in l { let Some(b) = m.borne(r) else { continue }; if !v.is_finite() { continue; } let v = v.clamp(b.min, b.max); if m.lis(r) != Some(v) { m.pose(r, v); let _ = m.tx.send(Ordre::Regle(r, v)); o.push((r, v)); } } m.e.pre = pre.filter(|p| p.len() <= 200); for (i, s) in sc.iter().enumerate().take(m.e.fx.len()) { let s = if *s == 1 { 1 } else { -1 }; if m.e.fx[i].sc != s { m.e.fx[i].sc = s; let _ = m.tx.send(Ordre::Source(i, s)); } } o }
     pub fn sr(&self) -> f32 { self.verrou().sr }
-    /// La fréquence du logiciel est connue, ou change : tous les effets sont refaits pour elle.
-    pub fn frequence(&self, sr: f32) { self.absorbe(); let mut m = self.verrou(); if m.sr != sr { m.sr = sr; m.envoie(&[]); } }
+    /// Le logiciel prépare le plugin : le rack repart de zéro, donc toute la chaîne lui est renvoyée, même si la fréquence n'a pas changé. C'est ce qui arrive au début et à la fin d'un rendu.
+    pub fn frequence(&self, sr: f32) { self.absorbe(); let mut m = self.verrou(); m.sr = sr; m.envoie(&[]); }
     pub fn regarde(&self, uid: Option<&str>) { let mut m = self.verrou(); let k = uid.and_then(|u| m.e.fx.iter().position(|f| f.uid == u)).map_or(-1, |i| i as i32); if k != m.regarde { m.regarde = k; let _ = m.tx.send(Ordre::Regarde(k)); } }
     pub fn borne(&self, r: usize) -> Option<Borne> { self.verrou().borne(r) } pub fn lis(&self, r: usize) -> Option<f32> { self.absorbe(); self.verrou().lis(r) }
     pub fn nom(&self, r: usize) -> String { self.verrou().nom(r) } pub fn texte(&self, r: usize, v: f32) -> String { self.verrou().texte(r, v) } pub fn lie(&self, r: usize) -> bool { self.verrou().borne(r).is_some() }

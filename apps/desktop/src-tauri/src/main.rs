@@ -1,6 +1,6 @@
 // Pas de console en version finale sous Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-mod maj; mod plugin; mod separe; mod son; mod sounds; mod vst;
+mod maj; mod ouvre; mod plugin; mod separe; mod son; mod sounds; mod vst;
 use std::{fs::File, io::Write, path::PathBuf, sync::Mutex};
 use tauri::{ipc::{InvokeBody, Request, Response}, AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
@@ -73,6 +73,9 @@ async fn read_sound(app: AppHandle, dir: String, path: String) -> Result<Respons
     let p = sounds::resolve(&sounds::load(&list(&app)?), &dir, &path)?; std::fs::read(p).map(Response::new).map_err(|e| e.to_string())
 }
 
+/// Petit écran : la fenêtre prévue déborderait. Elle est ramenée à neuf dixièmes de la place libre, puis s'ouvre agrandie.
+fn tient(w: &tauri::WebviewWindow) { let Ok(Some(m)) = w.current_monitor() else { return }; let (k, z) = (m.scale_factor(), m.work_area().size); let (l, h) = (z.width as f64 / k, z.height as f64 / k); if l < 1380.0 || h < 860.0 { let _ = w.set_size(tauri::LogicalSize::new((l * 0.9).clamp(720.0, 1360.0), (h * 0.9).clamp(520.0, 840.0))); let _ = w.center(); let _ = w.maximize(); } }
+
 /// Donne à la barre des tâches et à Alt+Tab la grande icône rangée dans l'exe (Tauri ne règle que la petite).
 #[cfg(windows)]
 fn big_icon(w: &tauri::WebviewWindow) {
@@ -99,10 +102,12 @@ fn main() {
         for w in &mut ctx.config_mut().app.windows { w.additional_browser_args = Some(format!("{} --remote-debugging-port={port}", w.additional_browser_args.as_deref().unwrap_or(""))); }
     }
     tauri::Builder::default()
+        // en premier : une seconde NewLabs donne ses fichiers à celle qui tourne, puis se ferme
+        .plugin(tauri_plugin_single_instance::init(|app, args, dossier| ouvre::encore(app, args, dossier)))
         .plugin(tauri_plugin_dialog::init())
-        .manage(Saving::default()).manage(son::Son::default()).manage(vst::Vst::default()).manage(separe::Separe::default()).manage(maj::Maj::default())
-        .setup(|_app| { #[cfg(windows)] if let Some(w) = _app.get_webview_window("main") { big_icon(&w); } Ok(()) })
-        .invoke_handler(tauri::generate_handler![save_file, save_open, save_chunk, save_close, sound_folders, add_sound_folders, remove_sound_folder, scan_sound_folder, read_sound, open_web, son::moteur_appareils, son::moteur_ouvre, son::moteur, son::moteur_micro, son::moteur_ferme, son::moteur_rendu, son::moteur_avance, vst::vst_liste, vst::vst_avance, vst::vst_dossier, vst::vst_charge, vst::vst_libere, vst::vst_reglages, vst::vst_regle, vst::vst_etat, vst::vst_changes, vst::vst_fenetre, plugin::plugin_etat, plugin::plugin_change, plugin::presets_lis, plugin::presets_ecris, separe::separe_dispo, separe::separe_modele, separe::separe_modele_pose, separe::separe_prend, separe::separe_son, separe::separe_lance, separe::separe_avance, separe::separe_lis, separe::separe_arrete, maj::maj_cherche, maj::maj_prend, maj::maj_avance, maj::maj_installe])
+        .manage(Saving::default()).manage(son::Son::default()).manage(vst::Vst::default()).manage(separe::Separe::default()).manage(maj::Maj::default()).manage(ouvre::Demandes::default())
+        .setup(|app| { ouvre::depart(app.handle()); if let Some(w) = app.get_webview_window("main") { tient(&w); #[cfg(windows)] big_icon(&w); } Ok(()) })
+        .invoke_handler(tauri::generate_handler![ouvre::ouvre_prend, save_file, save_open, save_chunk, save_close, sound_folders, add_sound_folders, remove_sound_folder, scan_sound_folder, read_sound, open_web, son::moteur_appareils, son::moteur_ouvre, son::moteur, son::moteur_micro, son::moteur_ferme, son::moteur_rendu, son::moteur_avance, vst::vst_liste, vst::vst_avance, vst::vst_dossier, vst::vst_charge, vst::vst_libere, vst::vst_reglages, vst::vst_regle, vst::vst_etat, vst::vst_changes, vst::vst_fenetre, plugin::plugin_etat, plugin::plugin_change, plugin::presets_lis, plugin::presets_ecris, separe::separe_dispo, separe::separe_modele, separe::separe_modele_pose, separe::separe_prend, separe::separe_son, separe::separe_lance, separe::separe_avance, separe::separe_lis, separe::separe_arrete, maj::maj_cherche, maj::maj_prend, maj::maj_avance, maj::maj_installe])
         .build(ctx)
         .expect("NewLabs n'a pas pu démarrer")
         .run(|app, ev| if let tauri::RunEvent::Exit = ev { vst::fin(app); });

@@ -11,7 +11,7 @@ type Rendu = Colis<(Vec<newlabs_dsp::fx::Slot>, Vec<Place>)>;
 struct Audio { rack: Option<Rack>, rx: Option<mpsc::Receiver<Ordre>>, tx: mpsc::SyncSender<Rendu>, cote: bool }
 pub struct Effets { pub pont: Arc<Pont>, pub lien: Arc<Lien>, a: UnsafeCell<Audio> } unsafe impl Send for Effets {} unsafe impl Sync for Effets {}
 impl Class for Effets { type Interfaces = (IComponent, IAudioProcessor, IEditController, IProcessContextRequirements); }
-impl Effets { fn neuf() -> Self { let mes = Arc::new(Mesures::default()); let (tx, rx) = mpsc::channel(); let (p, q) = mpsc::sync_channel(64); Self { pont: Arc::new(Pont::new(Arc::new(Partage::new(tx, q, mes)))), lien: Arc::new(Lien { h: UnsafeCell::new(None) }), a: UnsafeCell::new(Audio { rack: None, rx: Some(rx), tx: p, cote: false }) } } fn p(&self) -> &Partage { &self.pont.p } }
+impl Effets { pub fn neuf() -> Self { let mes = Arc::new(Mesures::default()); let (tx, rx) = mpsc::channel(); let (p, q) = mpsc::sync_channel(64); Self { pont: Arc::new(Pont::new(Arc::new(Partage::new(tx, q, mes)))), lien: Arc::new(Lien { h: UnsafeCell::new(None) }), a: UnsafeCell::new(Audio { rack: None, rx: Some(rx), tx: p, cote: false }) } } fn p(&self) -> &Partage { &self.pont.p } }
 unsafe fn tout_lire(s: *mut IBStream) -> Option<Vec<u8>> { let s = ComRef::from_raw(s)?; let mut o = vec![]; let mut b = [0u8; 4096]; loop { let mut n = 0; if s.read(b.as_mut_ptr() as *mut c_void, 4096, &mut n) != kResultOk || n <= 0 { break; } o.extend_from_slice(&b[..n as usize]); if o.len() > 4 << 20 { return None; } } Some(o) }
 impl IPluginBaseTrait for Effets { unsafe fn initialize(&self, _c: *mut FUnknown) -> tresult { kResultOk } unsafe fn terminate(&self) -> tresult { *self.lien.h.get() = None; kResultOk } }
 impl IComponentTrait for Effets {

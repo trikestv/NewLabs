@@ -1,5 +1,6 @@
 // Vignettes animées des effets. Les courbes reprennent les formules du moteur (dsp/src/fx.rs) : ce qu'on voit est ce qu'on entend.
 // Une seule boucle d'animation pour toutes : 30 images par seconde, seulement les vignettes à l'écran, et seulement si du son joue ou si un réglage bouge.
+import { chaqueImage, eveille, leger } from './allure.ts';
 import { useEffect, useRef } from 'react'; import { fromN, toN } from '@newlabs/ui'; import { fxDef, host } from '@newlabs/audio-engine'; import type { FxInst } from '@newlabs/project-format';
 import { get } from './store.ts'; import { catCol, lite } from './icons.tsx'; import { beatNow } from './Studio.tsx';
 
@@ -146,16 +147,16 @@ Object.assign(K, {
 K.amp_pro = K.amp; export const HASVIZ = new Set(Object.keys(K));
 
 // ── Boucle partagée ──
-const calm = matchMedia('(prefers-reduced-motion: reduce)'), all = new Set<(live: boolean, dt: number) => void>(); let on = false, last = 0, pal = { mut: '', line: '', tx: '' };
-const loop = (n: number) => { if (!all.size) { on = false; return; } requestAnimationFrame(loop); if (n - last < 31) return; const dt = Math.min(0.1, (n - last) / 1000); last = n; pal = { mut: cssv('--mut'), line: cssv('--line'), tx: cssv('--tx') }; const live = !calm.matches && (get().playing || get().micOn || pulse > n); for (const f of all) f(live, dt); };
-let pulse = 0; /** Garde les vignettes en mouvement un court instant (note jouée au clavier, écoute d'un son). */ export const wake = (ms = 1500) => { pulse = performance.now() + ms; };
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), all = new Set<(live: boolean, dt: number) => void>(); let on: (() => void) | null = null, last = 0, pal = { mut: '', line: '', tx: '' };
+const loop = () => { const n = performance.now(); if (!all.size) { on?.(); on = null; return; } if (n - last < (leger() ? 64 : 31)) return; const dt = Math.min(0.1, (n - last) / 1000); last = n; pal = { mut: cssv('--mut'), line: cssv('--line'), tx: cssv('--tx') }; const live = !calm.matches && (get().playing || get().micOn || pulse > n); for (const f of all) f(live, dt); };
+let pulse = 0; /** Garde les vignettes en mouvement un court instant (note jouée au clavier, écoute d'un son). */ export const wake = (ms = 1500) => { pulse = performance.now() + ms; eveille(ms + 200); };
 
 export function FxViz({ f, tid, foc }: { f: FxInst; tid: number; foc: boolean }) {
   const r = useRef<HTMLCanvasElement>(null), now = useRef({ f, foc, dirty: true }); if (now.current.f !== f || now.current.foc !== foc) now.current = { f, foc, dirty: true }; const theme = get().set.theme;
   useEffect(() => { now.current.dirty = true; }, [theme]);
   useEffect(() => { const c = r.current!, def = fxDef(f.id)!, dv = new Map(def.ps.map(p => [p.k, p.def])), draw = K[f.id]; let seen = true, t = 0, lv = 0, was = false; const io = new IntersectionObserver(e => { seen = e[0].isIntersecting; now.current.dirty = true; }), ro = new ResizeObserver(() => { now.current.dirty = true; }); io.observe(c); ro.observe(c);
-    const go = (live: boolean, dt: number) => { const q = now.current; if (!seen) return; const m = host.meter, L = m.tracks.get(tid) ?? [0, 0], pk = Math.max(L[0], L[1]), a = live && q.f.on; lv = Math.max(a ? pk : 0, lv * 0.82); if (a) t += dt; if (!a && !q.dirty && !was && lv < 0.005) return; was = a; q.dirty = false; const w = c.clientWidth, h = c.clientHeight, k = Math.min(2, devicePixelRatio || 1); if (!w || !h) return; if (c.width !== Math.round(w * k) || c.height !== Math.round(h * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); } const g = c.getContext('2d')!; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); const raw = catCol(def.cat), col = theme === 'light' ? raw : lite(raw, 0.12); draw({ g, w, h, v: k => q.f.p[k] ?? dv.get(k) ?? 0, t, beat: beatNow(), bpm: get().project?.bpm ?? 120, lv: Math.min(1, lv * 1.4), db: 20 * Math.log10(lv + 1e-6), live: a, col, soft: raw + '38', ...pal, sp: q.foc ? m.sp : null, gr: q.foc ? Math.min(0, m.pa) : null, pa: q.foc && a ? m.pa : null, pb: m.pb }); };
-    all.add(go); if (!on) { on = true; requestAnimationFrame(loop); } return () => { all.delete(go); io.disconnect(); ro.disconnect(); }; }, [f.id, tid, theme]);
+    const go = (live: boolean, dt: number) => { const q = now.current; if (!seen) return; const m = host.meter, L = m.tracks.get(tid) ?? [0, 0], pk = Math.max(L[0], L[1]), a = live && q.f.on; lv = Math.max(a ? pk : 0, lv * 0.82); if (a) t += dt; if (!a && !q.dirty && !was && lv < 0.005) return; was = a; q.dirty = false; const w = c.clientWidth, h = c.clientHeight, k = Math.min(leger() ? 1 : 2, devicePixelRatio || 1); if (!w || !h) return; if (c.width !== Math.round(w * k) || c.height !== Math.round(h * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); } const g = c.getContext('2d')!; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); const raw = catCol(def.cat), col = theme === 'light' ? raw : lite(raw, 0.12); draw({ g, w, h, v: k => q.f.p[k] ?? dv.get(k) ?? 0, t, beat: beatNow(), bpm: get().project?.bpm ?? 120, lv: Math.min(1, lv * 1.4), db: 20 * Math.log10(lv + 1e-6), live: a, col, soft: raw + '38', ...pal, sp: q.foc ? m.sp : null, gr: q.foc ? Math.min(0, m.pa) : null, pa: q.foc && a ? m.pa : null, pb: m.pb }); };
+    all.add(go); on ??= chaqueImage(loop); eveille(); return () => { all.delete(go); io.disconnect(); ro.disconnect(); }; }, [f.id, tid, theme]);
   return <canvas ref={r} className="vcv" aria-hidden />;
 }
 /** Mouvement ponctuel, ignoré si le système demande moins d'animations. */

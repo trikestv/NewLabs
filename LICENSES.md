@@ -93,6 +93,7 @@ Texte de la licence MIT, valable pour ces modèles, avec leurs mentions : « Cop
 | Inter, JetBrains Mono | polices | SIL OFL 1.1 |
 | Tauri 2, tauri-plugin-dialog | application Windows | MIT ou Apache-2.0 |
 | wasapi, libloading, base64, serde | carte son, plugins et réglages dans l'application Windows | MIT, ISC ou Apache-2.0 |
+| tauri-plugin-single-instance | une seule fenêtre, ouverture des fichiers | MIT ou Apache-2.0 |
 | ureq, native-tls, sha2, miniz_oxide | mises à jour de l'application Windows | MIT ou Apache-2.0 |
 | vst3 (coupler-rs), en-têtes VST 3 de Steinberg | plugins VST3 dans l'application Windows, plugin NewLabs | MIT |
 | androidx.webkit | application Android | Apache-2.0 |

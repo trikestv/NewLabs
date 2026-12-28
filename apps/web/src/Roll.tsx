@@ -1,4 +1,5 @@
 // Éditeur de notes commun aux instruments et à la batterie : clic gauche pour poser, bords pour étirer, clic droit pour effacer.
+import { pose } from './allure.ts';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as PE } from 'react'; import { createPortal } from 'react-dom'; import { BoxSelect, Brush, Eraser, Pencil, Scissors, type LucideIcon } from 'lucide-react';
 import { Pop } from '@newlabs/ui'; import { INST } from '@newlabs/audio-engine'; import { NOTE_EN, NOTE_FR, type Clip, type Note, type Track } from '@newlabs/project-format';
 import * as A from './store.ts'; import { get, useS, useT } from './store.ts'; import { beatNow, noteOff, noteOn, useFrame } from './Studio.tsx'; import { Common } from './Editors.tsx'; import { LoopBand, useLoopDrag } from './LoopZone.tsx';
@@ -20,7 +21,7 @@ export function Roll({ tk, c }: { tk: Track; c: Clip }) {
   const fit = () => { const e = sc.current!; setZ(Math.max(dr ? 56 : 40, Math.min(200, (e.clientWidth - KW - 2) / L))); };
   useEffect(() => { setSlot(document.getElementById('dhx')); }, []);
   useEffect(() => { fit(); setSel(new Set()); if (dr) return; const e = sc.current!, m = c.notes.length ? c.notes.reduce((s, n) => s + n.n, 0) / c.notes.length : tk.sampler ? (tk.sampler.p[0] > 0.5 ? tk.sampler.p[1] : 42) : tk.synth && INST.patches[tk.synth.patch]?.cat === 'bass' ? 38 : 64; e.scrollTop = (HI - m) * RH - e.clientHeight / 2; }, [c.id]);
-  useFrame(() => { const b = beatNow() - c.start + c.off, on = b >= 0 && b <= c.len + c.off; if (head.current) { head.current.style.display = on ? '' : 'none'; head.current.style.transform = `translateX(${(b % L) * z}px)`; } });
+  useFrame(() => { const b = beatNow() - c.start + c.off, on = b >= 0 && b <= c.len + c.off; if (head.current) { pose(head.current, 'display', on ? 'block' : 'none'); if (on) pose(head.current, 'transform', `translateX(${((b % L) * z).toFixed(1)}px)`); } });
 
   // ── Où est la souris, sur quelle note, sur quel bord ? ──
   const at = (e: { clientX: number; clientY: number }) => { const r = grid.current!.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return { x, y, b: x / z, n: nOf(y) }; };

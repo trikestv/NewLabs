@@ -10,6 +10,7 @@ export const majPossible = () => !!window.__TAURI__ || !!android();
 export const plusRecente = (a: string, b: string) => { const A = a.split('.').map(Number), B = b.split('.').map(Number); if (![A, B].every(x => x.length === 3 && x.every(Number.isInteger))) return false; for (let i = 0; i < 3; i++) if (A[i] !== B[i]) return A[i] > B[i]; return false; };
 /** L'APK de cette version, s'il est plus récent que `ici`. Quand Android n'a pas pu être recompilé, la version reprend l'APK d'avant et ses notes le disent : ce n'est pas une mise à jour. */
 export function apkNeuf(x: any, ici: string): { v: string; url: string; taille: number } | null { const a = x?.assets?.find((y: any) => y.name === APK && (y.state ?? 'uploaded') === 'uploaded'), v = /NewLabs-Android\.apk.*Inchangé depuis v(\d+\.\d+\.\d+)/.exec(x?.body ?? '')?.[1] ?? String(x?.tag_name ?? '').replace(/^v/, ''), url = String(a?.browser_download_url ?? ''); return a && url.startsWith('https://github.com/trikestv/NewLabs/releases/download/') && plusRecente(v, ici) ? { v, url, taille: a.size } : null; }
+/** La personne vient déjà d'ouvrir quelque chose : la mise à jour attendra son clic. */ export const occupe = () => { touche = true; };
 let touche = false; for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => (touche = true), { once: true, capture: true });
 
 // ── Windows ──

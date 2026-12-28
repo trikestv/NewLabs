@@ -1,0 +1,13 @@
+//! Fichiers ouverts depuis l'Explorateur : double-clic sur un projet (.newlabs) ou un preset (.nlpreset), au lancement ou pendant que l'application tourne.
+use std::{path::{Path, PathBuf}, sync::Mutex}; use tauri::{ipc::Response, AppHandle, Emitter, Manager, State};
+#[derive(Default)] pub struct Demandes(Mutex<Vec<PathBuf>>);
+/// Seuls nos deux genres de fichiers passent : un autre argument ne fait rien lire.
+fn retenus(args: impl Iterator<Item = String>, dossier: &Path) -> Vec<PathBuf> { args.skip(1).map(|a| dossier.join(a)).filter(|p| p.extension().and_then(|e| e.to_str()).is_some_and(|e| ["newlabs", "nlpreset"].iter().any(|x| e.eq_ignore_ascii_case(x))) && p.is_file()).take(20).collect() }
+fn ajoute(app: &AppHandle, l: Vec<PathBuf>) -> bool { let n = !l.is_empty(); if let Ok(mut d) = app.state::<Demandes>().0.lock() { d.extend(l); } n }
+pub fn depart(app: &AppHandle) { ajoute(app, retenus(std::env::args_os().map(|a| a.to_string_lossy().into_owned()), &std::env::current_dir().unwrap_or_default())); }
+/// L'application tourne déjà : la seconde se ferme, et celle-ci passe devant avec les fichiers demandés.
+pub fn encore(app: &AppHandle, args: Vec<String>, dossier: String) { if let Some(w) = app.get_webview_window("main") { let _ = w.unminimize(); let _ = w.set_focus(); } if ajoute(app, retenus(args.into_iter(), Path::new(&dossier))) { let _ = app.emit("ouvre", ()); } }
+/// Le prochain fichier demandé : longueur du nom sur quatre octets, nom, contenu. Vide quand il n'y en a plus.
+#[tauri::command] pub async fn ouvre_prend(d: State<'_, Demandes>) -> Result<Response, String> { let p = { let mut l = d.0.lock().map_err(|e| e.to_string())?; if l.is_empty() { return Ok(Response::new(vec![])); } l.remove(0) }; let n = p.file_name().unwrap_or_default().to_string_lossy().into_owned().into_bytes(); let x = std::fs::read(&p).map_err(|e| e.to_string())?; let mut o = Vec::with_capacity(4 + n.len() + x.len()); o.extend((n.len() as u32).to_le_bytes()); o.extend(n); o.extend(x); Ok(Response::new(o)) }
+#[cfg(test)] mod essais { use super::*;
+    #[test] fn seulement_nos_fichiers() { let d = std::env::temp_dir().join(format!("nl-ouvre-{}", std::process::id())); std::fs::create_dir_all(&d).unwrap(); for f in ["Ma prod.newlabs", "voix.NLPRESET", "secret.txt"] { std::fs::write(d.join(f), b"x").unwrap(); } let a = ["newlabs.exe", "Ma prod.newlabs", "voix.NLPRESET", "secret.txt", "absent.newlabs", "--apres-maj", "12"].map(String::from); let l = retenus(a.into_iter(), &d); assert_eq!(l, vec![d.join("Ma prod.newlabs"), d.join("voix.NLPRESET")]); std::fs::remove_dir_all(d).unwrap(); } }

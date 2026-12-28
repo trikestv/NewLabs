@@ -46,7 +46,7 @@ pub fn rend(v: Vec<Ordre>, sr: f32, de: f64, n: usize, avance: &AtomicU32, stop:
 /// Moteur et file de sortie : le pilote demande le nombre d'échantillons qu'il veut, le moteur avance par blocs de 128.
 pub struct Table { pub c: Coeur, l: Vec<f32>, r: Vec<f32>, lu: usize, suivi: Option<(Arc<Anneau>, Suivi, usize)>, t: f64, n: usize }
 impl Table {
-    pub fn new(sr: f32) -> Self { Self { c: Coeur::new(sr), l: Vec::with_capacity(1 << 14), r: Vec::with_capacity(1 << 14), lu: 0, suivi: None, t: 0.0, n: 0 } }
+    pub fn new(sr: f32) -> Self { let c = Coeur::new(sr); newlabs_dsp::ffi::appelle("set_repos", &[1.0]); Self { c, l: Vec::with_capacity(1 << 14), r: Vec::with_capacity(1 << 14), lu: 0, suivi: None, t: 0.0, n: 0 } }
     pub fn ordres(&mut self, p: &Prise) { let tx = &p.tx; for o in p.rx.try_iter() { if let Ordre::Micro(m) = o { self.suivi = m.map(|(a, sr, n)| (a, Suivi::new(sr, self.c.sr as f64, n), n)); continue; } self.c.ordre(o, &mut |r| { let _ = tx.send(r); }); } }
     /// Donne `n` échantillons à `pose(i, gauche, droite)`.
     pub fn sort(&mut self, n: usize, p: &Prise, mut pose: impl FnMut(usize, f32, f32)) {

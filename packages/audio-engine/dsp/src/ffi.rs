@@ -28,7 +28,7 @@ in_ptr(c: usize) -> *mut f32 { e().input[c].as_mut_ptr() } out_ptr(c: usize) -> 
 fx_catalog() -> usize { txt(fx::catalog_json().into_bytes()) } inst_catalog() -> usize { txt(inst_json().into_bytes()) }
 // Transport
 play(ci: f64) { e().play(ci) } stop() { e().stop() } seek(b: f64) { e().seek(b) } set_bpm(b: f64) { e().set_bpm(b) } set_sig(n: u32) { e().sig = n.max(1) }
-set_loop(on: u32, a: f64, b: f64) { let k = e(); k.loop_on = on > 0; k.ls = a; k.le = b } set_metro(on: u32, v: f32) { let k = e(); k.metro = on > 0; k.metro_vol = v }
+set_loop(on: u32, a: f64, b: f64) { let k = e(); k.loop_on = on > 0; k.ls = a; k.le = b } set_repos(on: u32) { e().repos = on > 0 } endormies() -> usize { e().endormies() } set_metro(on: u32, v: f32) { let k = e(); k.metro = on > 0; k.metro_vol = v }
 beat() -> f64 { e().beat() } rolling() -> u32 { let k = e(); (k.playing && k.countin <= 0.0) as u32 } counting() -> f64 { let k = e(); (k.countin / k.spb()).max(0.0) } wraps() -> u32 { e().wrapped } latency() -> u32 { e().latency() as u32 } snap() { e().snap() }
 // Échantillons
 sample_new(id: usize, ch: usize, n: usize, sr: f32) { let k = e(); if k.smp.len() <= id { k.smp.resize_with(id + 1, || None); } k.smp[id] = Some(Rc::new(Sample { ch: vec![vec![0.0; n]; ch], sr })); }
