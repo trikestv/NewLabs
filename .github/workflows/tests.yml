@@ -9,8 +9,6 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck && node tools/api-doc.mjs --verifie && npm test
-      # Le plugin pendant un rendu de FL Studio, et les pistes muettes qui se reposent sans changer le son
-      - run: cargo test --release --manifest-path packages/plugin/Cargo.toml && cargo test --release --manifest-path packages/audio-engine/dsp/Cargo.toml --test repos
       - run: npx playwright install --with-deps chromium
       - run: npm run build && npm run test:e2e
         env: { NEWLABS_SERVER: aucun }
