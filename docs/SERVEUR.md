@@ -31,12 +31,29 @@ Les comptes exigent le HTTPS : sans lui, le serveur ferme son API et les applica
 | Mode | Quand | Ce qu'il faut |
 | --- | --- | --- |
 | `auto` | ta machine à toi, ports 80 et 443 libres | rien d'autre : le certificat [Let's Encrypt](https://letsencrypt.org) est demandé et renouvelé tout seul |
-| `cloudflare` | **un seul port**, comme `1506`, ou port 80 fermé | le domaine géré par Cloudflare (gratuit) et un jeton avec le droit « Zone, DNS, Modifier » sur ce domaine |
+| `duckdns` | **un seul port**, comme `1506`, et pas de nom de domaine à toi | un nom gratuit en `.duckdns.org` et le jeton de ton compte [DuckDNS](https://www.duckdns.org). Le serveur fait pointer le nom vers lui tout seul |
+| `cloudflare` | **un seul port** et un nom de domaine à toi, ou port 80 fermé | le domaine géré par Cloudflare (gratuit) et un jeton avec le droit « Zone, DNS, Modifier » sur ce domaine |
 | `fichiers` | tu as déjà un certificat | les chemins `certificat` et `cle`. S'ils changent, ils sont relus dans l'heure |
 | `proxy` | un proxy HTTPS ou un tunnel est déjà devant | qu'il transmette `X-Forwarded-For`, `X-Forwarded-Proto` et les WebSockets, et accepte des envois de 210 Mo |
 | `non` | essai chez soi | la communauté ne marche que sur la machine et son réseau |
 
-Pour `193.160.130.52:1506`, c'est `cloudflare` :
+Pour `193.160.130.52:1506`, le plus simple est `duckdns`, gratuit :
+
+1. Sur [duckdns.org](https://www.duckdns.org), connecte-toi, choisis un nom (par exemple `newlabs-studio`) et copie le jeton affiché en haut (« token »).
+2. Dans `config.json` :
+
+```json
+{
+  "domaine": "newlabs-studio.duckdns.org",
+  "port": 1506,
+  "admin": "ton_pseudo",
+  "https": { "mode": "duckdns", "jetonDuckdns": "le jeton" }
+}
+```
+
+3. Redémarre. L'adresse devient `https://newlabs-studio.duckdns.org:1506`.
+
+Si le serveur ne trouve pas sa propre adresse publique, mets-la dans la variable `SERVER_IP`. Avec un nom de domaine à toi, géré par Cloudflare :
 
 ```json
 {
@@ -47,7 +64,7 @@ Pour `193.160.130.52:1506`, c'est `cloudflare` :
 }
 ```
 
-L'adresse devient `https://studio.exemple.fr:1506`. Dans Cloudflare, laisse l'enregistrement `A` en « DNS seulement » (nuage gris) : leur proxy ne laisse pas passer ce port. Ne mets jamais le jeton dans une conversation ni dans le dépôt ; `config.json` n'est lisible que par ton compte, et la variable `CLOUDFLARE_TOKEN` marche aussi. Les modes `auto` et `cloudflare` valent accord avec les [conditions de Let's Encrypt](https://letsencrypt.org/repository/).
+L'adresse devient `https://studio.exemple.fr:1506`. Dans Cloudflare, laisse l'enregistrement `A` en « DNS seulement » (nuage gris) : leur proxy ne laisse pas passer ce port. Ne mets jamais le jeton dans une conversation ni dans le dépôt ; `config.json` n'est lisible que par ton compte, et les variables `DUCKDNS_TOKEN` et `CLOUDFLARE_TOKEN` marchent aussi. Les modes `auto`, `duckdns` et `cloudflare` valent accord avec les [conditions de Let's Encrypt](https://letsencrypt.org/repository/).
 
 ## 3. Juste après
 
@@ -55,6 +72,26 @@ L'adresse devient `https://studio.exemple.fr:1506`. Dans Cloudflare, laisse l'en
 2. Sur ta propre machine Linux : `sudo node server.js service`. NewLabs démarre avec la machine, sous ton compte et sans droits d'administrateur.
 3. Pare-feu, avec `ufw` : `ufw allow OpenSSH`, puis les ports utiles (`80` et `443`, ou le tien), puis `ufw enable`. Autorise SSH **avant** d'activer, sinon tu perds l'accès.
 4. Donne l'adresse aux applications : écris-la dans `newlabs.config.json` et pousse, ou crée la variable `NEWLABS_SERVER` du dépôt (GitHub, Settings, Secrets and variables, Actions, Variables). La version suivante de l'exe et de l'APK s'y relie. Personne n'a d'adresse à saisir.
+
+## 4. « Continuer avec Google » et Discord
+
+Facultatif et gratuit. Sans ces clés, les comptes se créent avec un identifiant et un mot de passe. Il faut d'abord le HTTPS du chapitre 2 : Google n'accepte ni adresse IP, ni adresse sans HTTPS.
+
+**Google**
+
+1. Ouvre la [page des identifiants de Google Cloud](https://console.cloud.google.com/apis/credentials) et crée un projet.
+2. Écran de consentement : type « Externe », nom « NewLabs », ton adresse e-mail. N'ajoute aucune autorisation : NewLabs ne demande que le nom et la photo.
+3. « Créer des identifiants », « ID client OAuth », type « Application Web ». Dans « URI de redirection autorisés », colle l'adresse de retour affichée par NewLabs dans **Administration, Réglages**. Elle doit être identique, port compris.
+4. Dans « Audience », passe l'application « En production ».
+
+**Discord**
+
+1. Ouvre les [applications Discord](https://discord.com/developers/applications), « New Application », nom « NewLabs ».
+2. Onglet « OAuth2 » : ajoute l'adresse de retour affichée par NewLabs dans « Redirects », puis copie « Client ID » et « Client Secret ».
+
+Colle ensuite les deux clés de chaque service dans **Administration, Réglages, Connexion par Google et Discord**. Le bouton apparaît tout de suite. Ces clés restent sur ton serveur : ne les mets jamais dans le dépôt ni dans une conversation.
+
+NewLabs ne reçoit ni mot de passe ni adresse e-mail. La connexion s'ouvre dans le vrai navigateur, jamais dans une fenêtre de l'application.
 
 ## Tous les jours
 
@@ -106,9 +143,11 @@ Une commande sans nouvelles s'efface après 7 jours, un virement annoncé après
 
 | Symptôme | Cause probable |
 | --- | --- |
-| « Pas de certificat : Let's Encrypt n'a pas pu joindre… » | le domaine ne pointe pas ici, ou le port 80 est fermé par l'hébergeur : prends le mode `cloudflare` |
+| « Pas de certificat : Let's Encrypt n'a pas pu joindre… » | le domaine ne pointe pas ici, ou le port 80 est fermé par l'hébergeur : prends le mode `duckdns` ou `cloudflare` |
+| « DuckDNS refuse ce nom ou ce jeton » | le jeton n'est pas celui du compte qui possède ce nom |
+| « redirect_uri_mismatch » chez Google | l'adresse de retour n'est pas exactement celle d'Administration, Réglages : `https`, nom, port et fin compris |
 | « Cloudflare refuse ce jeton » | il lui manque « Zone, DNS, Modifier », ou il vise un autre domaine |
-| « Le port 80 ne s'ouvre pas » | un autre site l'occupe : mode `proxy` ou `cloudflare` ; droits manquants : `sudo node server.js service` |
+| « Le port 80 ne s'ouvre pas » | un autre site l'occupe : mode `proxy`, `duckdns` ou `cloudflare` ; droits manquants : `sudo node server.js service` |
 | « Il manque des fichiers du programme » | un `server.js` d'avant la 3.7 : remplace-le par celui de la dernière version, il reprend le reste |
 | « Plus de place sur le disque » | agrandis le disque du serveur, ou efface `.ancien` (la version d'avant) |
 | La communauté n'apparaît pas dans l'application | `NEWLABS_SERVER` absent à la compilation, ou adresse sans HTTPS |

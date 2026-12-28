@@ -26,7 +26,10 @@ Studio de musique gratuit, en site web, en application Windows et en application
 - **Séparation IA** (voix et instrumental, 4 ou 6 pistes, deux qualités) et **détection d'accords** (écoute rapide ou précise), sur l'appareil, sur tous les cœurs, avec exports.
 - **Mastering** : 8 styles calés en LUFS.
 - **Lecteur** : bibliothèque, file d'attente, playlists, favoris, pochettes, commandes du clavier et du téléphone. **Platines** : deux morceaux calés sur les temps, égaliseur, filtre, écho, boucles, repères, enregistrement du mix.
-- **Communauté** (quand le serveur NewLabs est en ligne) : comptes, profils, publications, commentaires, abonnements, messages, groupes, défis et concours, offres de sons et de services, et **projets à plusieurs en direct**.
+- **Compte** (quand le serveur NewLabs est en ligne) : par Google, Discord ou avec un mot de passe, avec un nom, une photo et un identifiant unique. Le studio marche sans compte ; l'assistant, la séparation et les accords en demandent un.
+- **Collaborer** (menu ☰ du studio) : on invite quelqu'un par son identifiant, il reçoit une notification, accepte, et ouvre le projet quand il veut. Chacun voit en direct ce que fait l'autre : souris, piste, clips choisis, effet réglé, barre de lecture, et chaque geste en toutes lettres (« Ilyès a coupé un clip sur Cloches »).
+- **Découverte** : un projet par écran, à faire défiler, avec ses pistes dessinées. On écoute, on aime, on commente, et on ouvre une copie dans son studio si l'auteur l'a permis.
+- **Communauté** : profils, publications, commentaires, abonnements, messages, groupes, défis et concours, offres de sons et de services.
 - **Premium** (facultatif, quand le serveur est en ligne) : plus d'espace, plus de projets en ligne, statistiques détaillées. Au mois ou à l'année, payé par virement sans frais ni prélèvement automatique, codes promo. Le studio reste gratuit et complet.
 - **Administration** : membres, signalements, contenus, défis, formules, codes promo, virements, journal, état du serveur.
 - **Import** : WAV, MP3, OGG, FLAC, M4A, AIFF, MIDI, .newlabs. **Export** : WAV, MP3, FLAC, MIDI, pistes séparées, .newlabs, plus OGG et M4A si le navigateur sait les encoder.
@@ -38,6 +41,7 @@ Le détail des 50 domaines travaillés, avec ce qui manque, est dans [AMELIORATI
 
 ## Pas encore fait
 
+- **Comptes, Découverte et Collaborer** : essayés de bout en bout avec un vrai serveur et un faux Google. Ils apparaîtront dans les applications quand le serveur aura un nom de domaine et le HTTPS, puis ses clés Google et Discord ([docs/SERVEUR.md](docs/SERVEUR.md), chapitres 2 et 4). D'ici là, les outils IA restent ouverts sans compte.
 - **Vente de Premium** : le paiement par virement est prêt et essayé de bout en bout, sauf avec un vrai compte en banque. Il manque l'IBAN, à saisir dans l'administration, et un vendeur déclaré ([docs/SERVEUR.md](docs/SERVEUR.md)). Personne ne prélève l'argent à ta place : tu confirmes les virements reçus, à la main ou avec le relevé de ta banque.
 - **Signature de l'exe** : Windows SmartScreen affiche un avertissement. La demande de certificat gratuit est prête, elle doit être faite par le propriétaire du dépôt ([docs/SIGNATURE.md](docs/SIGNATURE.md)).
 - **Google Play et application iPhone** : l'APK est joint aux releases, hors du magasin. Sur iPhone, le site s'installe sur l'écran d'accueil ; une application y demanderait un compte développeur Apple payant sans rien ajouter.

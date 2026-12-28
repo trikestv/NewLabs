@@ -1,13 +1,7 @@
 // Historique des versions : une copie toutes les dix minutes de travail au plus, plus celles que l'utilisateur nomme. Tout reste sur l'appareil.
-import { useEffect, useState } from 'react'; import { BookmarkPlus, RotateCcw, Trash2 } from 'lucide-react'; import { uid, usedSamples, type Project } from '@newlabs/project-format';
-import * as A from './store.ts'; import { get, put, useT } from './store.ts'; import { db } from './db.ts'; import { facts, Mini, when } from './Accueil.tsx';
-export type Ver = { id: string; pid: string; t: number; name: string; p: Project };
-const KEEP = 24, GAP = 600e3; let last: { pid: string; t: number; p: Project } | null = null;
-export const versions = async (pid: string) => (await db.all<Ver>('ver')).filter(v => v.pid === pid).sort((a, b) => b.t - a.t);
-/** Garde une version. Les automatiques s'éclaircissent d'elles-mêmes : les plus vieilles partent, sauf la première. */
-export async function keepVersion(name = '', p = get().project) { if (!p) return; await db.keep('ver', { id: uid(), pid: p.id, t: Date.now(), name, p } satisfies Ver); last = { pid: p.id, t: Date.now(), p }; const auto = (await versions(p.id)).filter(v => !v.name); for (const v of auto.slice(KEEP - 1, -1)) await db.drop('ver', v.id); }
-/** Appelé après chaque sauvegarde. */
-export async function autoVersion(p: Project) { if (last?.pid !== p.id) { const L = await versions(p.id).catch(() => []); last = { pid: p.id, t: L[0]?.t ?? 0, p: L[0]?.p ?? p }; } if (Date.now() - last.t < GAP || last.p.tracks === p.tracks && last.t) return; await keepVersion('', p).catch(() => {}); }
+import { useEffect, useState } from 'react'; import { BookmarkPlus, RotateCcw, Trash2 } from 'lucide-react'; import { usedSamples } from '@newlabs/project-format';
+import * as A from './store.ts'; import { get, put, useT } from './store.ts'; import { db } from './db.ts'; import { facts, Mini, when } from './Accueil.tsx'; import { keepVersion as garde, versions, type Ver } from './garde.ts';
+const keepVersion = (name = '', p = get().project) => garde(name, p);
 export async function restore(v: Ver) { const cur = get().project; if (!cur) return; await keepVersion(A.T('Avant restauration', 'Before restoring'), cur); for (const id of usedSamples(v.p)) if (!A.hasPcm(id)) { const s = await db.getSample(id).catch(() => undefined); if (s) A.putPcm(id, s); } A.edit(p => { const { id, created } = p; Object.assign(p, v.p, { id, created }); if (!v.p.lyrics) delete p.lyrics; }); put({ track: v.p.tracks[0]?.id ?? 0, clip: null, picks: [], clips: [] }); }
 export function VersionsWin({ close }: { close: () => void }) {
   const t = useT(), [L, setL] = useState<Ver[] | null>(null), pid = get().project!.id, load = () => versions(pid).then(setL).catch(() => setL([])); useEffect(() => { void load(); }, []);

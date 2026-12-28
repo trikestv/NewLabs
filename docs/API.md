@@ -21,17 +21,25 @@ Fichier écrit par `node tools/api-doc.mjs` à partir des routes du serveur. La 
 | Route | Compte | Rôle | Corps ou paramètres |
 | --- | --- | --- | --- |
 | `POST /auth/signup` | non | Crée un compte. Renvoie un jeton et six codes de secours, montrés une seule fois. | `handle`, `name`, `pass` (10 caractères au moins), `age: true` (15 ans ou plus) |
+| `GET /auth/libre/:h` | non | Cet identifiant est-il libre ? |  |
 | `POST /auth/login` | non | Connexion. Renvoie un jeton. | `handle`, `pass` |
 | `POST /auth/recover` | non | Nouveau mot de passe avec un code de secours. Déconnecte tous les appareils. | `handle`, `code`, `pass` |
 | `POST /auth/logout` | oui | Révoque le jeton utilisé. |  |
+| `POST /auth/externe` | non | Commence une connexion par Google ou Discord. Renvoie `id`, `cle` (à garder dans l’application), `code` à montrer et `url` à ouvrir dans le navigateur. Valable dix minutes. | `par` (`google`, `discord`), `mode` (`entrer`, `lier`, `confirme`) |
+| `GET /auth/externe/:par/aller` | non | Page du navigateur : mène chez Google ou Discord, après comparaison du code si l’application est sur un autre réseau. | `?d=` |
+| `GET /auth/externe/:par/retour` | non | Page où Google ou Discord renvoie la personne. À déclarer chez eux comme adresse de redirection. |  |
+| `POST /auth/externe/etat` | non | Où en est la connexion : `attente`, `nouveau` (il reste à choisir son nom), `pret` (avec le jeton), `lie`, `confirme`, `refuse`. | `id`, `cle` |
+| `POST /auth/externe/cree` | non | Termine un nouveau compte ouvert par Google ou Discord. Renvoie un jeton. | `id`, `cle`, `handle`, `name`, `photo` (garder celle du service), `age: true` |
 
 ## Mon compte
 
 | Route | Compte | Rôle | Corps ou paramètres |
 | --- | --- | --- | --- |
+| `GET /me/connexions` | oui | Services reliés à mon compte, et s’il a un mot de passe. |  |
+| `DELETE /me/connexions/:par` | oui | Délie Google ou Discord. Refusé si c’est le seul moyen d’entrer. | `pass` |
 | `GET /me` | oui | Mon profil, mes compteurs, ma formule et mes droits. |  |
 | `PATCH /me` | oui | Modifie mon profil ou mes préférences de visibilité. | `name`, `bio`, `links[]`, `avatar`, `cover` (identifiants de fichiers), `prefs { msg, stats, notifs, recherche, listes }` |
-| `POST /me/pass` | oui | Change le mot de passe et déconnecte les autres appareils. | `old`, `pass` |
+| `POST /me/pass` | oui | Change le mot de passe, ou en choisit un premier, et déconnecte les autres appareils. | `old` (inutile après une confirmation par Google ou Discord), `pass` |
 | `POST /me/codes` | oui | Six nouveaux codes de secours. | `pass` |
 | `GET /me/presets` | oui | Mes presets, réglages prêts et effets de pistes, partagés entre le site, l’application et le plugin. `x` est nul si `rev` est déjà le bon. | `?rev=` dernier numéro connu |
 | `PUT /me/presets` | oui | Remplace le document. Refusé (`ok: false`) si un autre appareil a écrit entre-temps : relire, réunir, renvoyer. | `rev` numéro lu, `x` document JSON, 1,5 Mo au plus |
@@ -64,8 +72,8 @@ Fichier écrit par `node tools/api-doc.mjs` à partir des routes du serveur. La 
 
 | Route | Compte | Rôle | Corps ou paramètres |
 | --- | --- | --- | --- |
-| `GET /feed` | non | Fil. | `?mode=nouveautes\|tendances\|populaires\|suivis\|pour-toi\|gardes`, `q`, `genre`, `tag`, `kind`, `groupe`, `par`, `n`, `de` |
-| `POST /posts` | oui | Publie un morceau, un extrait, une vidéo, un projet ou un texte. | `kind`, `title`, `body`, `audio`, `video`, `cover`, `file`, `genre`, `tags`, `vis` (`public`, `abonnes`, `lien`, `prive`), `licence`, `credits`, `dl`, `group`, `challenge`, `remix`, `rights: true` |
+| `GET /feed` | non | Fil. | `?mode=nouveautes\|tendances\|populaires\|suivis\|pour-toi\|gardes`, `q`, `genre`, `tag`, `kind`, `groupe`, `par`, `son` (1 : avec du son seulement), `n`, `de` |
+| `POST /posts` | oui | Publie un morceau, un extrait, une vidéo, un projet ou un texte. | `kind`, `title`, `body`, `audio`, `video`, `cover`, `file`, `genre`, `tags`, `vis` (`public`, `abonnes`, `lien`, `prive`), `licence`, `credits`, `dl`, `group`, `challenge`, `remix`, `apercu` (`{ d, p: [{ n, c, k: [[début, durée]] }] }`, le dessin des pistes), `rights: true` |
 | `GET /posts/:id` | non | Une publication. |  |
 | `PATCH /posts/:id` | oui | Modifie ma publication. | `title`, `body`, `genre`, `tags`, `vis`, `licence`, `credits`, `dl` |
 | `DELETE /posts/:id` | oui | Supprime ma publication et ses fichiers. |  |
@@ -133,8 +141,11 @@ Fichier écrit par `node tools/api-doc.mjs` à partir des routes du serveur. La 
 | `POST /projects` | oui | Met un projet en ligne. Nombre selon la formule, droit `projets`. | `doc` |
 | `GET /projects/:id` | oui | Le projet, ses membres et ses sons. |  |
 | `DELETE /projects/:id` | oui | Arrête le partage, ou quitte le projet. |  |
-| `POST /projects/:id/members` | oui | Invite, ou change les droits. | `handle`, `role` (`editeur`, `lecteur`) |
-| `DELETE /projects/:id/members/:h` | oui | Retire quelqu’un. |  |
+| `POST /projects/:id/members` | oui | Invite quelqu’un par son identifiant : il doit accepter. S’il est déjà dans le projet, change ses droits. | `handle`, `role` (`editeur`, `lecteur`) |
+| `GET /invitations` | oui | Invitations reçues, en attente de réponse. |  |
+| `POST /invitations/:id` | oui | Accepte ou refuse une invitation. | `ok` |
+| `GET /projects/:id/activite` | oui | Qui a fait quoi, et la date de ma dernière visite. |  |
+| `DELETE /projects/:id/members/:h` | oui | Retire quelqu’un, ou annule son invitation. |  |
 | `POST /projects/:id/ops` | oui | Applique des modifications. En direct, elles passent par le WebSocket. | `ops[]` |
 | `PUT /projects/:id/samples/:sid` | oui | Relie un son envoyé au projet. | `file` |
 | `GET /projects/:id/versions` | oui | Versions gardées. Nombre selon la formule, droit `versions`. |  |
@@ -204,3 +215,5 @@ Fichier écrit par `node tools/api-doc.mjs` à partir des routes du serveur. La 
 | `GET /admin/posts` | oui | Publications. Permission `publications`. | `?q=`, `filtre=cachees`, `de` |
 | `POST /admin/posts/:id` | oui | Cache, remontre ou supprime. | `action`, `note` |
 | `GET /admin/journal` | oui | Journal des décisions. | `?de=` |
+| `GET /admin/connexions` | oui | Connexions par Google et Discord : adresse de redirection à déclarer, clés posées ou non. |  |
+| `POST /admin/connexions` | oui | Pose ou retire les deux clés d’un service. Le secret n’est jamais renvoyé. | `par`, `id`, `secret`, `pass` |

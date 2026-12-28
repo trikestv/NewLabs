@@ -61,6 +61,16 @@ drop table evenements; drop table tarifs; delete from promo_prises where etat<>'
 alter table promo_prises drop column session; alter table formules drop column stripe; alter table formules drop column stripe_clef; alter table promos drop column stripe; alter table promos drop column stripe_clef;
 `, `
 create table presets(user integer primary key references users(id) on delete cascade, rev integer not null, x text not null, t integer not null);
+`, `
+create table identites(par text not null, sub text not null, user integer not null references users(id) on delete cascade, nom text not null default '', t integer not null, primary key(par, sub));
+create index identites_user on identites(user);
+alter table sessions add column frais integer not null default 0;
+create table invitations(id integer primary key, project text not null references projects(id) on delete cascade, user integer not null references users(id) on delete cascade, by integer not null references users(id) on delete cascade, role text not null, t integer not null, unique(project, user));
+create index invitations_user on invitations(user);
+create table activite(id integer primary key, project text not null references projects(id) on delete cascade, user integer references users(id) on delete set null, x text not null, t integer not null);
+create index activite_projet on activite(project, id);
+alter table project_members add column vu integer not null default 0;
+alter table posts add column apercu text not null default '';
 `];
 export function open(dir) {
   fs.mkdirSync(path.join(dir, 'fichiers'), { recursive: true }); const d = new DatabaseSync(path.join(dir, 'newlabs.db')); d.exec('pragma journal_mode=wal; pragma foreign_keys=on; pragma busy_timeout=4000; pragma synchronous=normal');
