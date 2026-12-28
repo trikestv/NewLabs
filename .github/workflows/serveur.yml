@@ -56,7 +56,8 @@ jobs:
       - name: Panneau d'hébergeur
         run: |
           mkdir panneau && cd panneau && unzip -q ../recu/NewLabs-Serveur.zip; export P_SERVER_UUID=essai SERVER_PORT=8899; npm install; npm install is-number; script -qefc 'node server.js' ../panneau.log < /dev/null > /dev/null 2>&1 &
-          for i in $(seq 1 30); do curl -fsS http://localhost:8899/api/v1/health >/dev/null 2>&1 && break; sleep 1; done; cat panneau.log; curl -fsS http://localhost:8899/api/v1/health; ! grep -q 'Il manque' panneau.log; test -f panneau/config.json; pkill -TERM -f '^node server.js$'; sleep 2
+          cd "$GITHUB_WORKSPACE"
+          for i in $(seq 1 30); do curl -fsS http://localhost:8899/api/v1/health >/dev/null 2>&1 && break; sleep 1; done; cat panneau.log; curl -fsS http://localhost:8899/api/v1/health; if grep -q 'Il manque' panneau.log; then exit 1; fi; test -f panneau/config.json; pkill -TERM -f '^node server.js$'; sleep 2
       - name: Service au démarrage de la machine
         working-directory: nl
         run: |
