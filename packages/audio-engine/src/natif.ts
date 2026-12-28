@@ -19,9 +19,11 @@ export function depaquet(b: ArrayBuffer): any[] {
   const n = new DataView(b).getUint32(0, true), deb = Math.ceil((4 + n) / 8) * 8; return JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)), (_, v) => (v && Array.isArray(v.f) && Object.keys(v).length === 1 ? new Float32Array(b, deb + v.f[0], v.f[1]) : v));
 }
 export class Natif {
-  private q: any[][] = []; private occupe = false; private t: ReturnType<typeof setInterval> | null = null; private prevu = false; /** retard du micro, en secondes : celui de la carte, puis l'attente mesurée avant le moteur */ carte = 0; attente = 0; get micro() { return this.carte + this.attente; }
-  private constructor(public infos: NatInfos, private recu: (d: any) => void) { this.t = setInterval(() => void this.tour(), 30); }
+  private q: any[][] = []; private occupe = false; private t: ReturnType<typeof setInterval> | null = null; private prevu = false; private dort = false; private k = 0; /** retard du micro, en secondes : celui de la carte, puis l'attente mesurée avant le moteur */ carte = 0; attente = 0; get micro() { return this.carte + this.attente; }
+  private constructor(public infos: NatInfos, private recu: (d: any) => void) { this.t = setInterval(() => { /* au repos, deux relevés par seconde suffisent */ if (this.dort && ++this.k % 16) return; void this.tour(); }, 30); }
   static async ouvre(c: NatChoix, recu: (d: any) => void) { return new Natif(await inv<NatInfos>('moteur_ouvre', { sortie: c.sortie, exclusif: c.exclusif, trames: c.trames }), recu); }
+  /** Arrête la carte son quand plus rien ne joue, ou la relance. */
+  veille(on: boolean) { this.dort = on; this.envoie(['@veille', on ? 1 : 0]); }
   /** Les ordres d'un même geste partent ensemble, tout de suite après. */
   envoie(a: any[]) { this.q.push(a); if (!this.prevu) { this.prevu = true; queueMicrotask(() => { this.prevu = false; void this.tour(); }); } }
   /** Au plus 4 Mo par paquet : un gros instrument qui charge ne retient pas les notes jouées. */

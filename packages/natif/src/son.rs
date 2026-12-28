@@ -1,6 +1,6 @@
-//! Carte son sous Windows (WASAPI). « Partagé » : la plus petite période que Windows accepte, les autres programmes s'entendent toujours. « Exclusif » : la carte n'obéit qu'à NewLabs, avec le moins de retard possible.
-use crate::{coeur::Retour, flux::Anneau, moteur::{Choix, Infos, Prise, Table}}; use std::{sync::{atomic::{AtomicBool, Ordering::Relaxed}, mpsc::{sync_channel, Sender}, Arc}, time::Duration};
-use wasapi::*; use windows::Win32::{Foundation::HANDLE, System::Threading::{AvRevertMmThreadCharacteristics, AvSetMmThreadCharacteristicsW}};
+//! Carte son sous Windows (WASAPI). « Partagé » : la plus petite période que Windows accepte, les autres programmes s'entendent toujours. « Exclusif » : la carte n'obéit qu'à NewLabs, avec le moins de retard possible. Le micro, lui, est toujours partagé : Discord continue d'entendre la personne.
+use crate::{coeur::Retour, flux::Anneau, moteur::{Choix, Infos, Prise, Table}}; use std::{sync::{atomic::{AtomicBool, Ordering::Relaxed}, mpsc::{sync_channel, Sender}, Arc}, time::{Duration, Instant}};
+use wasapi::*; use windows::Win32::{Foundation::HANDLE, Media::Audio::IAudioSessionManager, System::{Com::CLSCTX_ALL, Threading::{AvRevertMmThreadCharacteristics, AvSetMmThreadCharacteristicsW}}};
 
 /// Un périphérique : identifiant, nom affiché, vrai si c'est celui de Windows par défaut.
 pub type Appareil = (String, String, bool);
@@ -43,24 +43,43 @@ fn retard(c: &AudioClient) -> f64 { unsafe { c.as_iaudioclient().GetStreamLatenc
 /// Fréquence, taille d'un paquet, retard en millisecondes, nom.
 pub type Micro = (f64, usize, f64, String);
 /// Le micro a son propre fil et son propre rythme.
-pub fn micro(id: String, exclusif: bool, trames: u32, a: Arc<Anneau>, stop: Arc<AtomicBool>, dehors: Sender<Retour>) -> Result<(Micro, std::thread::JoinHandle<()>), String> {
+pub fn micro(id: String, trames: u32, a: Arc<Anneau>, stop: Arc<AtomicBool>, dehors: Sender<Retour>) -> Result<(Micro, std::thread::JoinHandle<()>), String> {
     let (tx, rx) = sync_channel::<Result<Micro, String>>(1); let fil = std::thread::Builder::new().name("newlabs-micro".into()).spawn(move || { let _ = initialize_mta();
-        let go = || -> Result<(), String> { let o = match ouvre(&id, Direction::Capture, exclusif, trames, 0) { Ok(o) => o, Err(_) if exclusif => ouvre(&id, Direction::Capture, false, trames, 0)?, Err(e) => return Err(e) }; let ech = Ech::de(&o.f)?; let (ch, pas) = (o.f.get_nchannels() as usize, o.f.get_blockalign() as usize); let cc = o.client.get_audiocaptureclient().map_err(dit)?; let mut b = vec![0u8; pas * (o.tampon as usize).max(8192) * 2]; let sr = o.f.get_samplespersec() as f64; let _p = Priorite::new(); o.client.start_stream().map_err(dit)?; let _ = tx.send(Ok((sr, o.trames as usize, retard(&o.client).max(o.trames as f64 * 1000.0 / sr), o.nom.clone()))); let w = ech.oct(); let mut muet = 0;
+        let go = || -> Result<(), String> { let o = ouvre(&id, Direction::Capture, false, trames, 0)?; let ech = Ech::de(&o.f)?; let (ch, pas) = (o.f.get_nchannels() as usize, o.f.get_blockalign() as usize); let cc = o.client.get_audiocaptureclient().map_err(dit)?; let mut b = vec![0u8; pas * (o.tampon as usize).max(8192) * 2]; let sr = o.f.get_samplespersec() as f64; let _p = Priorite::new(); o.client.start_stream().map_err(dit)?; let _ = tx.send(Ok((sr, o.trames as usize, retard(&o.client).max(o.trames as f64 * 1000.0 / sr), o.nom.clone()))); let w = ech.oct(); let mut muet = 0;
             while !stop.load(Relaxed) { if o.h.wait_for_event(200).is_err() { muet += 1; if muet > 15 { return Err("Le micro ne répond plus.".into()); } } else { muet = 0; }
-                loop { if !o.exclusif && cc.get_next_packet_size().map_err(dit)?.unwrap_or(0) == 0 { break; } let (n, i) = cc.read_from_device(&mut b).map_err(dit)?; if n == 0 { break; } let vide = i.flags.silent; a.pousse(b[..n as usize * pas].chunks_exact(pas).map(|t| if vide { [0.0; 2] } else { let g = ech.lis(&t[..w]); [g, if ch > 1 { ech.lis(&t[w..2 * w]) } else { g }] })); if o.exclusif { break; } } }
+                loop { if cc.get_next_packet_size().map_err(dit)?.unwrap_or(0) == 0 { break; } let (n, i) = cc.read_from_device(&mut b).map_err(dit)?; if n == 0 { break; } let vide = i.flags.silent; a.pousse(b[..n as usize * pas].chunks_exact(pas).map(|t| if vide { [0.0; 2] } else { let g = ech.lis(&t[..w]); [g, if ch > 1 { ech.lis(&t[w..2 * w]) } else { g }] })); } }
             let _ = o.client.stop_stream(); Ok(()) };
         if let Err(e) = go() { if tx.try_send(Err(e.clone())).is_err() { let _ = dehors.send(Retour::MicroPerdu(e)); } } }).map_err(|e| e.to_string())?;
     match rx.recv_timeout(Duration::from_secs(8)) { Ok(Ok(m)) => Ok((m, fil)), Ok(Err(e)) => Err(e), Err(_) => Err("Le micro ne répond pas.".into()) }
 }
+/// Sortie et micro que Windows utilise par défaut en ce moment. Vide : aucun.
+pub fn defauts() -> (String, String) { std::thread::spawn(|| { let _ = initialize_mta(); DeviceEnumerator::new().map(|e| (defaut(&e, Direction::Render), defaut(&e, Direction::Capture))).unwrap_or_default() }).join().unwrap_or_default() }
+fn defaut(e: &DeviceEnumerator, d: Direction) -> String { e.get_default_device(&d).and_then(|x| x.get_id()).unwrap_or_default() }
+/// Vrai si Windows a choisi un autre appareil. Un trou passager (plus aucun appareil) n'en est pas un : l'ancien reste la référence.
+fn change(avant: &mut String, la: String) -> bool { if la.is_empty() || la == *avant { return false; } let oui = !avant.is_empty(); *avant = la; oui }
+/// À côté du fil audio, une fois par seconde : le casque qu'on vient de brancher est-il devenu la sortie de Windows, et NewLabs est-il coupé dans le mélangeur ?
+pub fn guette(sortie: String, mut avant: (String, String), suit: Arc<AtomicBool>, remet: Arc<AtomicBool>, stop: Arc<AtomicBool>, dehors: Sender<Retour>) -> Option<std::thread::JoinHandle<()>> {
+    std::thread::Builder::new().name("newlabs-guet".into()).spawn(move || { let _ = initialize_mta(); let Ok(e) = DeviceEnumerator::new() else { return }; let id = if sortie.is_empty() { avant.0.clone() } else { sortie.clone() };
+        // Le volume de NewLabs dans le mélangeur de Windows : celui de ce programme, sur cette sortie.
+        let vol = e.get_device(&id).ok().and_then(|d| unsafe { d.as_immdevice().Activate::<IAudioSessionManager>(CLSCTX_ALL, None) }.ok()).and_then(|m| unsafe { m.GetSimpleAudioVolume(None, 0) }.ok()); let mut muet = false; let mut k = 0u32;
+        while !stop.load(Relaxed) { if remet.swap(false, Relaxed) { if let Some(v) = &vol { unsafe { let _ = v.SetMute(false, std::ptr::null()); if v.GetMasterVolume().unwrap_or(1.0) < 0.05 { let _ = v.SetMasterVolume(1.0, std::ptr::null()); } } } }
+            if k % 10 == 0 { if change(&mut avant.0, defaut(&e, Direction::Render)) && sortie.is_empty() { let _ = dehors.send(Retour::Change(false)); } if change(&mut avant.1, defaut(&e, Direction::Capture)) && suit.load(Relaxed) { let _ = dehors.send(Retour::Change(true)); }
+                if let Some(v) = &vol { let m = unsafe { v.GetMute().map(|b| b.as_bool()).unwrap_or(false) || v.GetMasterVolume().unwrap_or(1.0) < 0.005 }; if m && !muet { let _ = dehors.send(Retour::Muet); } muet = m; } }
+            k = k.wrapping_add(1); std::thread::sleep(Duration::from_millis(100)); } }).ok()
+}
+#[cfg(test)] mod tests { use super::change; #[test] fn suit_la_sortie_de_windows() { let mut a = "enceintes".to_string(); assert!(!change(&mut a, "enceintes".into())); assert!(!change(&mut a, String::new())); assert!(change(&mut a, "casque".into())); assert!(!change(&mut a, "casque".into())); assert!(change(&mut a, "enceintes".into())); let mut b = String::new(); assert!(!change(&mut b, "enceintes".into())); assert_eq!(b, "enceintes"); } }
 pub fn joue(c: Choix, p: Prise) {
     let _ = initialize_mta(); let mut pret = false;
     let mut go = || -> Result<(), String> {
         let trames = c.trames.clamp(16, 4096); let o = ouvre(&c.sortie, Direction::Render, c.exclusif, trames, c.sr)?; let ech = Ech::de(&o.f)?; let (sr, ch, pas) = (o.f.get_samplespersec(), o.f.get_nchannels() as usize, o.f.get_blockalign() as usize); let rc = o.client.get_audiorenderclient().map_err(dit)?; let mut t = Table::new(sr as f32); let mut i = Infos { sr: sr as f64, trames: o.trames, exclusif: o.exclusif, nom: o.nom.clone(), format: ech.nom().into(), ..Default::default() };
         // Partagé : deux périodes d'avance au plus. Exclusif : la carte en joue une pendant qu'on remplit l'autre.
-        let vise = if o.exclusif { o.tampon } else { (o.trames * 2).min(o.tampon) }; let mut b = vec![0u8; pas * o.tampon as usize]; let w = ech.oct(); let mut alea = 1u32; rc.write_to_device(vise as usize, &b[..vise as usize * pas], None).map_err(dit)?; i.sortie_ms = retard(&o.client) + (vise as f64 + 128.0) * 1000.0 / sr as f64; let _p = Priorite::new(); o.client.start_stream().map_err(dit)?; pret = true; let _ = p.pret.send(Ok(i)); let mut muet = 0;
+        let vise = if o.exclusif { o.tampon } else { (o.trames * 2).min(o.tampon) }; let mut b = vec![0u8; pas * o.tampon as usize]; let w = ech.oct(); let mut alea = 1u32; rc.write_to_device(vise as usize, &b[..vise as usize * pas], None).map_err(dit)?; i.sortie_ms = retard(&o.client) + (vise as f64 + 128.0) * 1000.0 / sr as f64; let _p = Priorite::new(); o.client.start_stream().map_err(dit)?; pret = true; let _ = p.pret.send(Ok(i)); let mut muet = 0; /* réveils où la carte n'avait plus rien à jouer, depuis `t0` */ let (mut vides, mut t0, mut dit_) = (0u32, Instant::now(), false);
         while !p.stop.load(Relaxed) {
             if o.h.wait_for_event(200).is_err() { muet += 1; if muet > 15 { return Err("La carte son ne répond plus.".into()); } } else { muet = 0; }
-            t.ordres(&p); let n = if o.exclusif { o.tampon } else { vise.saturating_sub(o.client.get_current_padding().map_err(dit)?) } as usize; if n == 0 { continue; } let s = &mut b[..n * pas]; s.fill(0);
+            t.ordres(&p);
+            // Au repos, la carte est arrêtée et l'ordinateur peut se mettre en veille. Le premier ordre venu la relance.
+            if t.dort { o.client.stop_stream().map_err(dit)?; while t.dort && !p.stop.load(Relaxed) { std::thread::sleep(Duration::from_millis(8)); t.ordres(&p); } if p.stop.load(Relaxed) { break; } let _ = o.client.reset_stream(); rc.write_to_device(vise as usize, &vec![0u8; vise as usize * pas], None).map_err(dit)?; o.client.start_stream().map_err(dit)?; (vides, t0, muet) = (0, Instant::now(), 0); continue; }
+            let n = if o.exclusif { o.tampon } else { let reste = o.client.get_current_padding().map_err(dit)?; if reste == 0 && t0.elapsed().as_millis() > 500 { vides += 1; if vides > 8 && !dit_ { dit_ = true; let _ = p.tx.send(Retour::Craque); } } if t0.elapsed().as_secs() >= 4 { (vides, t0) = (0, Instant::now() - Duration::from_millis(600)); } vise.saturating_sub(reste) } as usize; if n == 0 { continue; } let s = &mut b[..n * pas]; s.fill(0);
             t.sort(n, &p, |k, l, r| { let q = &mut s[k * pas..(k + 1) * pas]; if ch > 1 { ech.pose(&mut q[..w], l, &mut alea); ech.pose(&mut q[w..2 * w], r, &mut alea); } else { ech.pose(&mut q[..w], (l + r) * 0.5, &mut alea); } }); rc.write_to_device(n, s, None).map_err(dit)?;
         } let _ = o.client.stop_stream(); Ok(()) };
     if let Err(e) = go() { if pret { let _ = p.tx.send(Retour::Perdu(e)); } else { let _ = p.pret.send(Err(e)); } }

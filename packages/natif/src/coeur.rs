@@ -2,10 +2,10 @@
 use newlabs_dsp::{dsp::BLOCK, engine::Engine, ffi, inst::{Bank, Inst, Sample}, fx::{Ctx, Fx, Slot}}; use std::rc::Rc;
 
 /// Un ordre de la page. Les gros tableaux arrivent déjà rangés : le fil audio n'a rien à copier.
-pub enum Ordre { Appel(String, Vec<f64>), Tampon(Vec<f64>, String, Vec<f64>), Son(usize, Sample), Banque(usize, Bank), /** Une grosse banque arrive par bouts : numéro, voies, fréquence, taille totale. */ BanqueDebut(usize, usize, f32, usize), /** Numéro, position, données. */ BanqueBout(usize, usize, Vec<i16>), Mono(bool), Prise(bool), FinPrise, Demande(f64, String, Vec<f64>), /** Interne : le micro vient d'être branché (anneau, fréquence, taille d'un paquet) ou débranché. */ Micro(Option<(std::sync::Arc<crate::flux::Anneau>, f64, usize)>), /** Plugin demandé par la page : son numéro, la piste, la place dans la chaîne (aucune : c'est l'instrument). */ Vst(u32, i32, Option<usize>), /** Interne : le même, avec sa moitié audio. Absente, une case vide garde l'ordre de la chaîne. */ Greffe(i32, Option<usize>, Option<Box<crate::vst::Greffon>>) }
+pub enum Ordre { Appel(String, Vec<f64>), Tampon(Vec<f64>, String, Vec<f64>), Son(usize, Sample), Banque(usize, Bank), /** Une grosse banque arrive par bouts : numéro, voies, fréquence, taille totale. */ BanqueDebut(usize, usize, f32, usize), /** Numéro, position, données. */ BanqueBout(usize, usize, Vec<i16>), Mono(bool), Prise(bool), FinPrise, /** Rien ne joue depuis un moment : la carte son se repose, et l'ordinateur peut se mettre en veille. */ Veille(bool), /** Rend le son à NewLabs s'il a été coupé dans le mélangeur de Windows. */ Remet, Demande(f64, String, Vec<f64>), /** Interne : le micro vient d'être branché (anneau, fréquence, taille d'un paquet) ou débranché. */ Micro(Option<(std::sync::Arc<crate::flux::Anneau>, f64, usize)>), /** Plugin demandé par la page : son numéro, la piste, la place dans la chaîne (aucune : c'est l'instrument). */ Vst(u32, i32, Option<usize>), /** Interne : le même, avec sa moitié audio. Absente, une case vide garde l'ordre de la chaîne. */ Greffe(i32, Option<usize>, Option<Box<crate::vst::Greffon>>) }
 /// Ce que le moteur renvoie à la page.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Retour { Mesure { b: f64, roll: f64, cin: f64, m: Vec<f32>, sp: Vec<f32>, load: f32, /** retard ajouté entre le micro et le moteur, en secondes */ mic: f64 }, Prise { b: f64, wrap: bool, l: Vec<f32>, r: Option<Vec<f32>> }, FinPrise, Reponse(f64, f64), Perdu(String), MicroPerdu(String) }
+pub enum Retour { Mesure { b: f64, roll: f64, cin: f64, m: Vec<f32>, sp: Vec<f32>, load: f32, /** retard ajouté entre le micro et le moteur, en secondes */ mic: f64 }, Prise { b: f64, wrap: bool, l: Vec<f32>, r: Option<Vec<f32>> }, FinPrise, Reponse(f64, f64), Perdu(String), MicroPerdu(String), /** Windows a changé de sortie par défaut, ou de micro (`true`). */ Change(bool), /** NewLabs est coupé dans le mélangeur de Windows. */ Muet, /** La carte a manqué de son plusieurs fois de suite. */ Craque }
 /// Case d'un plugin introuvable : le son passe tel quel.
 struct Rien; impl Fx for Rien { fn set(&mut self, _i: usize, _v: f32) {} fn run(&mut self, _l: &mut [f32], _r: &mut [f32], _c: &Ctx) {} }
 struct Rec { l: Vec<f32>, r: Vec<f32>, b: f64, w: f64, st: bool }
@@ -31,7 +31,7 @@ impl Coeur {
             Ordre::Mono(m) => self.mono = m,
             Ordre::Prise(st) => self.rec = Some(Rec { l: Vec::with_capacity(4096 + BLOCK), r: Vec::with_capacity(4096 + BLOCK), b: -1.0, w: Self::f("wraps", &[]), st }),
             Ordre::FinPrise => { self.vide(false, dehors); self.rec = None; dehors(Retour::FinPrise); }
-            Ordre::Micro(_) | Ordre::Vst(..) | Ordre::BanqueDebut(..) | Ordre::BanqueBout(..) => {}
+            Ordre::Micro(_) | Ordre::Veille(_) | Ordre::Remet | Ordre::Vst(..) | Ordre::BanqueDebut(..) | Ordre::BanqueBout(..) => {}
             Ordre::Greffe(id, at, g) => { let sr = self.sr; if let Some(t) = ffi::e().track(id) { match at { Some(i) => { let i = i.min(t.slots.len()); let fx: Box<dyn Fx> = match g { Some(g) => g, None => Box::new(Rien) }; t.slots.insert(i, Slot::ext(fx, sr)); } None => t.inst = match g { Some(g) => Inst::Ext(g), None => Inst::None } } } }
             Ordre::Demande(id, n, a) => dehors(Retour::Reponse(id, Self::f(&n, &a))),
         }
