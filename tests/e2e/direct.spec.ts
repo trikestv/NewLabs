@@ -1,5 +1,5 @@
 // S'entendre en direct : le micro (simulé par Chrome) traverse les effets de la piste armée et revient dans le casque.
-import { expect, test, type Page } from '@playwright/test'; const errs: string[] = [];
+import { expect, test, type Page } from '@playwright/test'; import http from 'node:http'; const errs: string[] = [];
 test.beforeEach(({ page }) => { errs.length = 0; page.on('pageerror', e => errs.push(e.message)); }); test.afterEach(() => { expect(errs).toEqual([]); });
 const voix = async (p: Page) => { await p.setViewportSize({ width: 1360, height: 860 }); await p.goto('/#projets'); await p.getByRole('button', { name: /Poser sa voix/ }).click(); await p.waitForSelector('.tline'); }, tete = (p: Page, n: string) => p.locator('.th').filter({ hasText: n }).first(), B = (p: Page) => p.locator('.tl2 .ec');
 /** Plus haut niveau vu sur une piste pendant une seconde et demie. */
@@ -22,4 +22,9 @@ test('m’entendre : un larsen est coupé tout seul', async ({ page: p }) => {
 });
 test('m’entendre : sur téléphone, le bouton tient dans la barre', async ({ page: p }) => {
   await voix(p); await p.setViewportSize({ width: 360, height: 760 }); await expect(B(p)).toBeVisible(); const r = await p.locator('.tl2').evaluate(e => [...e.children].map(c => c.getBoundingClientRect()).filter(c => c.width).every((c, i, L) => c.right <= innerWidth + 0.5 && c.left >= 0 && (!i || c.left >= L[i - 1].right - 0.5))); expect(r).toBe(true); expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await B(p).click(); await expect(B(p)).toHaveAttribute('aria-pressed', 'true'); if (process.env.VUES) await p.screenshot({ path: process.env.VUES + '/ec2.png' });
+});
+
+test('fichier du moteur sans réponse : la copie de la page prend le relais, la prise démarre', async ({ page: p }) => {
+  /* un vrai serveur : Playwright ne voit pas passer ce fichier-là */ let vu = 0; const S = http.createServer((q, r) => { if (q.url!.includes('nl-worklet.js')) { vu++; return; } http.get({ host: 'localhost', port: 4173, path: q.url }, z => { r.writeHead(z.statusCode!, z.headers); z.pipe(r); }).on('error', () => r.destroy()); }); await new Promise<void>(ok => S.listen(8791, '127.0.0.1', ok));
+  try { await p.goto('http://127.0.0.1:8791/#projets'); await p.getByRole('button', { name: /Poser sa voix/ }).click(); await p.waitForSelector('.tline'); await p.locator('.recb').click(); await expect(p.locator('.pos')).toContainText(/^1\.[2-4]\./, { timeout: 25000 }); expect(vu).toBe(1); await p.keyboard.press('Space'); await expect(p.locator('.toast')).toContainText('Prise enregistrée'); } finally { S.closeAllConnections(); S.close(); }
 });
