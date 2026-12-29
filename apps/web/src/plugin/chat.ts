@@ -28,7 +28,7 @@ const etoile = (c: C2, x: number, y: number, r: number, a: number, creux = .34) 
 const deux = (c: C2, f: (droite: 0 | 1) => void) => { f(0); c.save(); c.transform(-1, 0, 0, 1, 320, 0); f(1); c.restore(); };
 
 /** Ce que Vega ressent. */
-function humeur() { return { t: 0, ne: 0, niv: 0, vite: 0, grave: 0, graveL: 0, aigu: 0, voix: 0, voixL: 0, k: 0, f: 0, ba: new Float32Array(24), temps: 0, bat: 0, hoche: 0, x: 0, y: 0, tx: 0, ty: 0, rot: 0, saut: 0, joie: 0, rouge: 0, ecl: 0, gl: 0, coup: 0, som: 0, ab: 0, abV: 0, oeil: 1, clin: 1.5, clinT: 0, ore: [0, 0], alarme: 0 }; }
+function humeur() { return { t: 0, ne: 0, niv: 0, vite: 0, grave: 0, graveL: 0, aigu: 0, voix: 0, voixH: 0, voixB: 0, k: 0, f: 0, ba: new Float32Array(24), temps: 0, bat: 0, hoche: 0, x: 0, y: 0, tx: 0, ty: 0, rot: 0, saut: 0, joie: 0, rouge: 0, ecl: 0, gl: 0, coup: 0, som: 0, ab: 0, abV: 0, oeil: 1, clin: 1.5, clinT: 0, ore: [0, 0], alarme: 0 }; }
 type H = ReturnType<typeof humeur>;
 
 /** Contour d'une moitié de tête, du front au menton. Les oreilles, les joues et la mâchoire bougent. */
@@ -107,9 +107,10 @@ export function vega(hote: HTMLElement, scene: boolean): Vega {
   function ecoute(dt: number, n: number) {
     const viv = n - son.q < 300, db = viv && son.pk > 1e-4 ? 20 * Math.log10(son.pk) : -99, nv = borne((db + 44) / 42), ba = son.ba, moy = (a: number, b: number) => { let s = 0; for (let i = a; i < b; i++) s += h.ba[i]; return s / (b - a); };
     for (let i = 0; i < 24; i++) { const v = viv && db > -70 ? ba[i] : 0; h.ba[i] = vers(h.ba[i], v, v > h.ba[i] ? 38 : 9, dt); } h.niv = vers(h.niv, nv, nv > h.niv ? 24 : 5, dt); h.vite = vers(h.vite, nv, nv > h.vite ? 45 : 14, dt); if (nv > .05) dernSon = n;
-    const g = moy(0, 5), v = moy(6, 18) * doux(0, .2, h.vite); h.grave = g; h.aigu = moy(19, 24); h.graveL = vers(h.graveL, g, 5, dt); h.voixL = vers(h.voixL, v, 1.6, dt); h.voix = v;
-    // syllabes : ce qui dépasse la moyenne récente ouvre la gueule ; les aigus seuls (s, ch) la referment
-    const cible = borne((v - h.voixL * .74) * 3.6) * (1 - doux(.12, .4, h.aigu - v) * .7); h.k = vers(h.k, cible, cible > h.k ? 32 : 15, dt); h.f = vers(h.f, borne((moy(14, 18) - moy(8, 12)) * 3.2 + .35, -1, 1), 12, dt);
+    const g = moy(0, 5); h.grave = g; h.aigu = moy(19, 24); h.graveL = vers(h.graveL, g, 5, dt);
+    // syllabes : la gueule suit la voix entre son creux et sa crête du moment, ce qui la referme entre deux mots même quand la musique continue ; les aigus seuls (s, ch) la serrent
+    let m = 0, x = 0, a = 0; if (viv && db > -60) { for (let i = 6; i < 18; i++) { m += ba[i] / 12; x = max(x, ba[i]); } for (let i = 19; i < 24; i++) a += ba[i] / 5; } const u = .55 * m + .45 * x; h.voix = vers(h.voix, u, u > h.voix ? 50 : 30, dt); h.voixH = vers(h.voixH, h.voix, h.voix > h.voixH ? 40 : .9, dt); h.voixB = min(vers(h.voixB, h.voix, h.voix < h.voixB ? 25 : 4, dt), h.voixH * .85);
+    const cible = borne((h.voix - h.voixB) / max(h.voixH - h.voixB, .12)) ** 1.3 * doux(.08, .3, h.voixH) * (1 - doux(.05, .3, a - m) * .7); h.k = vers(h.k, cible, cible > h.k ? 38 : 24, dt); h.f = vers(h.f, borne((moy(14, 18) - moy(8, 12)) * 3.2 + .35, -1, 1), 12, dt);
     const tp = son.joue ? son.beat + (viv ? (n - son.q) / 1000 * son.bpm / 60 : 0) : h.temps + dt * .5; h.temps = tp; const fr = tp - floor(tp); h.bat = son.joue ? exp(-fr * 4.5) * doux(.03, .4, h.niv) : 0;
     if (!sobre && g - h.graveL > .1 && g > .34 && n - dernCoup > 340 /* jamais plus de trois éclats par seconde */) { dernCoup = n; const f = borne((g - h.graveL) * 3 + .2); h.coup = max(h.coup, f * .8); onde(f); for (const p of P) { const dx = p.x - CX, dy = p.y - CY, l = hypot(dx, dy) || 1; p.vx += dx / l * f * 150; p.vy += dy / l * f * 150; } if (h.niv > .6) gerbe(floor(4 + f * 12), .55); }
     if (!sobre && nv - h.niv > .16 && nv > .72 && n - dernEcl > 420) { dernEcl = n; h.ecl = 1; }
