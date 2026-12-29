@@ -33,9 +33,21 @@ Une adresse comme `http://193.160.130.52:1506` suffit. L'application et le serve
 - **La toute première connexion d'un appareil** fait confiance au serveur qui répond. Pour fermer ce trou, recopie la « clé publique » affichée au démarrage dans `newlabs.config.json` (`"cle": "…"`) : elle part dans la version suivante des applications.
 - **Le site ouvert dans un navigateur** est lui-même envoyé sans protection : quelqu'un placé sur le même réseau pourrait le modifier. Les applications n'ont pas ce défaut.
 
-## 2. Facultatif : un nom de domaine et le HTTPS
+## 2. Le micro sur le site : une adresse sécurisée
 
-Ils ne servent qu'à trois choses : enregistrer au micro depuis le site (les navigateurs l'interdisent sans HTTPS), « Continuer avec Google » ou Discord, et retirer la mention « Non sécurisé » du navigateur. Si ce réglage est incomplet, le serveur démarre quand même, sans HTTPS, et dit pourquoi. Crée un enregistrement DNS `A` qui pointe vers le serveur (ici `193.160.130.52`), puis choisis le `mode` dans `config.json` :
+Sans HTTPS, tous les navigateurs bloquent le micro sur le site. Les applications, elles, enregistrent toujours. Le HTTPS ouvre aussi « Continuer avec Google » ou Discord, et retire la mention « Non sécurisé ».
+
+### Depuis le site, en deux minutes
+
+1. Sur [duckdns.org](https://www.duckdns.org), gratuit, connecte-toi et ajoute un nom (« add domain »). Ne touche ni à l'adresse IP, ni au port.
+2. Dans NewLabs, avec ton compte d'administrateur : **Communauté, Administration, Réglages, Micro sur le site**. Colle le nom, le jeton (« token ») et ton mot de passe, puis « Activer le micro ».
+3. Le serveur demande le certificat, redémarre, et le site s'ouvre à sa nouvelle adresse, par exemple `https://mon-studio.duckdns.org:1506`. Le certificat se renouvelle tout seul.
+
+Si DuckDNS ou Let's Encrypt refuse, rien ne change et la page dit pourquoi. L'ancienne adresse en `http://` continue de servir : les applications déjà installées y parlent par le canal chiffré, et le site propose à chacun d'emmener ses projets sur la nouvelle. Il faut un serveur lancé par `server.js`.
+
+### À la main, dans `config.json`
+
+Si ce réglage est incomplet, le serveur démarre quand même, sans HTTPS, et dit pourquoi. Crée un enregistrement DNS `A` qui pointe vers le serveur (ici `193.160.130.52`), sauf avec DuckDNS, puis choisis le `mode` :
 
 | Mode | Quand | Ce qu'il faut |
 | --- | --- | --- |
@@ -62,7 +74,7 @@ Pour `193.160.130.52:1506`, le plus simple est `duckdns`, gratuit :
 
 3. Redémarre. L'adresse devient `https://newlabs-studio.duckdns.org:1506`.
 
-Si le serveur ne trouve pas sa propre adresse publique, mets-la dans la variable `SERVER_IP`. Avec un nom de domaine à toi, géré par Cloudflare :
+Si le serveur ne trouve pas sa propre adresse publique, mets-la dans `https.ip` ou dans la variable `SERVER_IP`. Avec un nom de domaine à toi, géré par Cloudflare :
 
 ```json
 {

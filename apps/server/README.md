@@ -64,7 +64,8 @@ L'API est décrite dans [docs/API.md](../../docs/API.md), écrite à partir des 
 | --- | --- |
 | `../../server.js` | point d'entrée : va chercher le programme s'il manque, met à jour, revient en arrière |
 | `src/lance.js` | surveille le serveur, certificat, sauvegardes de nuit, journal, commandes |
-| `src/certificat.js` | certificat Let's Encrypt (ACME), preuve par le port 80 ou par Cloudflare |
+| `src/certificat.js` | certificat Let's Encrypt (ACME), preuve par le port 80, par DuckDNS ou par Cloudflare |
+| `src/adresse.js` | adresse sécurisée activée depuis l'administration |
 | `src/reglages.js` | `config.json` et questions du premier lancement |
 | `src/main.js` | site, API et direct |
 | `src/abo.js`, `src/virement.js` | formules, droits, codes, commandes et virements |

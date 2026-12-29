@@ -2,7 +2,7 @@
 
 Le serveur garde les comptes, les photos, les projets partagés, Découverte et les projets à plusieurs. Sans lui, le studio marche, mais le bouton **Connexion** répond « Connexion impossible pour l'instant ».
 
-Tu n'as besoin **ni de nom de domaine, ni de HTTPS, ni de certificat, ni de DuckDNS**. L'application appelle `http://193.160.130.52:1506` et chiffre elle-même tout ce qui part. Il n'y a rien à régler.
+Tu n'as besoin **ni de nom de domaine, ni de HTTPS, ni de certificat, ni de DuckDNS**. L'application appelle `http://193.160.130.52:1506` et chiffre elle-même tout ce qui part. Il n'y a rien à régler. Une seule chose demande un nom gratuit : le micro sur le site ouvert dans un navigateur (étape 7).
 
 Il te faut un seul fichier : **`server.js`**, à prendre dans la [dernière version](https://github.com/trikestv/NewLabs/releases/latest). N'envoie pas le code du dépôt : `server.js` va chercher le reste tout seul.
 
@@ -74,6 +74,16 @@ admin ton_pseudo
 L'onglet **Administration** apparaît dans Communauté : membres, signalements, Premium, état du serveur.
 
 ---
+
+### 7. Le micro sur le site
+
+Les navigateurs bloquent le micro sur une adresse en `http://`. L'application n'a pas ce problème. Pour que le site puisse l'utiliser aussi :
+
+1. Va sur [duckdns.org](https://www.duckdns.org), connecte-toi et ajoute un nom (« add domain »). C'est gratuit. Ne change ni l'adresse IP, ni le port : il n'y a pas de port à choisir là-bas, c'est normal.
+2. Dans NewLabs, avec ton compte d'administrateur : **Communauté → Administration → Réglages → Micro sur le site**. Colle le nom, le jeton (« token », en haut de leur page) et ton mot de passe, puis « Activer le micro ».
+3. Attends une à trois minutes. Le serveur redémarre et le site te propose d'aller à sa nouvelle adresse, avec tes projets.
+
+Garde le jeton pour toi. L'ancienne adresse marche toujours, et les applications n'ont rien à changer.
 
 ## B. Sur ton ordinateur Windows, pour essayer
 
@@ -151,4 +161,4 @@ Le journal complet est dans le dossier `journal`, un fichier par jour.
 - **« Continuer avec Google » et Discord** : Google refuse les adresses sans HTTPS. On se connecte avec un identifiant et un mot de passe.
 - **Le site lui-même** arrive sans protection : sur un Wi-Fi public, quelqu'un pourrait modifier la page en route. L'application n'a pas ce défaut, son code est dans l'installateur.
 
-Le jour où tu veux le micro sur le site ou Google, le chapitre HTTPS de [SERVEUR.md](SERVEUR.md) explique comment ajouter un nom de domaine. Rien d'autre n'est à refaire.
+Le jour où tu veux le micro sur le site ou Google, suis l'étape 7 : deux minutes, depuis l'administration. Rien d'autre n'est à refaire.

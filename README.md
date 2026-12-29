@@ -43,7 +43,7 @@ Le détail des 50 domaines travaillés, avec ce qui manque, est dans [AMELIORATI
 
 ## Pas encore fait
 
-- **Comptes, Découverte et Collaborer** : prêts dans les applications, sans HTTPS ni nom de domaine. Il faut que le serveur tourne : **[docs/LANCER_LE_SERVEUR.md](docs/LANCER_LE_SERVEUR.md)**, pas à pas. Tant qu'il est éteint, les outils IA restent ouverts sans compte. « Continuer avec Google » demande un nom de domaine et le HTTPS, parce que Google l'exige ; le micro sur le site aussi, parce que les navigateurs l'exigent.
+- **Comptes, Découverte et Collaborer** : prêts dans les applications, sans HTTPS ni nom de domaine. Il faut que le serveur tourne : **[docs/LANCER_LE_SERVEUR.md](docs/LANCER_LE_SERVEUR.md)**, pas à pas. Tant qu'il est éteint, les outils IA restent ouverts sans compte. « Continuer avec Google » demande un nom de domaine et le HTTPS, parce que Google l'exige ; le micro sur le site aussi, parce que les navigateurs l'exigent. Les deux s'activent depuis Administration, Réglages, avec un nom gratuit.
 - **Vente de Premium** : le paiement par virement est prêt et essayé de bout en bout, sauf avec un vrai compte en banque. Il manque l'IBAN, à saisir dans l'administration, et un vendeur déclaré ([docs/SERVEUR.md](docs/SERVEUR.md)). Personne ne prélève l'argent à ta place : tu confirmes les virements reçus, à la main ou avec le relevé de ta banque.
 - **Signature de l'exe** : Windows SmartScreen affiche un avertissement. La demande de certificat gratuit est prête, elle doit être faite par le propriétaire du dépôt ([docs/SIGNATURE.md](docs/SIGNATURE.md)).
 - **Google Play et application iPhone** : l'APK est joint aux releases, hors du magasin. Sur iPhone, le site s'installe sur l'écran d'accueil ; une application y demanderait un compte développeur Apple payant sans rien ajouter.
@@ -159,7 +159,7 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 - `compo.ts` exécute les trois réseaux, `composer.ts` les relie au projet. Fabrication : [tools/compo](tools/compo/README.md).
 - `dj.ts` : platines, en Web Audio. `joue.ts` : lecteur et bibliothèque.
 - `net.ts`, `duo.ts`, `publier.ts` : liaison avec le serveur, projets à plusieurs, publication. `lien.ts` choisit le chemin (HTTPS direct, ou canal chiffré en `http://`), `enveloppe.ts` chiffre, `apps/server/src/canal.js` déchiffre. Dans l'exe, `reseau.rs` porte ces paquets, parce que WebView2 interdit le `http://` à une page sûre ; sur Android, `reseau.xml`, écrit à la compilation, n'autorise que ce serveur. `Premium.tsx` : formules, paiement, espace abonné. `Admin.tsx` : administration, chargée seulement pour l'équipe.
-- Côté serveur : `abo.js` (formules, droits, codes, commandes), `virement.js` (IBAN, QR code), `admin.js`, `db.js` (migrations), `outils.js` (sauvegarde). Autour : `server.js`, `lance.js` (surveillance), `certificat.js` (HTTPS), `reglages.js`. Un droit se vérifie toujours là, jamais dans l'interface.
+- Côté serveur : `abo.js` (formules, droits, codes, commandes), `virement.js` (IBAN, QR code), `admin.js`, `db.js` (migrations), `outils.js` (sauvegarde). Autour : `server.js`, `lance.js` (surveillance), `certificat.js` (HTTPS), `adresse.js` (son activation depuis l'administration), `reglages.js`. Après l'activation, `Passage.tsx` emmène les projets de l'ancienne adresse du site à la nouvelle. Un droit se vérifie toujours là, jamais dans l'interface.
 - `pwa.ts` et `sw.js` : installation et hors connexion.
 
 ## Moteur natif et plugins

@@ -218,3 +218,5 @@ Fichier écrit par `node tools/api-doc.mjs` à partir des routes du serveur. La 
 | `GET /admin/journal` | oui | Journal des décisions. | `?de=` |
 | `GET /admin/connexions` | oui | Connexions par Google et Discord : adresse de redirection à déclarer, clés posées ou non. |  |
 | `POST /admin/connexions` | oui | Pose ou retire les deux clés d’un service. Le secret n’est jamais renvoyé. | `par`, `id`, `secret`, `pass` |
+| `GET /admin/adresse` | oui | Adresse sécurisée du site : en place ou non, et où en est son activation. |  |
+| `POST /admin/adresse` | oui | Active l’adresse sécurisée avec un nom DuckDNS gratuit : demande le certificat, puis redémarre. Le jeton n’est jamais renvoyé. | `nom`, `jeton`, `ip`, `pass` |

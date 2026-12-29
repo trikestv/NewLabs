@@ -12,3 +12,9 @@ export const db = {
   get: (k: string) => tx<any>('kv', 'readonly', o => o.get(k), m => m.get(k)), set: (k: string, v: any) => tx<any>('kv', 'readwrite', o => o.put(v, k), m => m.set(k, v)),
   /** Magasins simples, rangés par `id`. */
   all: <T = any>(st: 'lib' | 'ver' | 'titres') => tx<T[]>(st, 'readonly', o => o.getAll(), m => [...m.values()]), one: <T = any>(st: 'lib' | 'ver' | 'titres', id: string) => tx<T | undefined>(st, 'readonly', o => o.get(id), m => m.get(id)), keep: (st: 'lib' | 'ver' | 'titres', v: any) => tx<any>(st, 'readwrite', o => o.put(v), m => m.set(v.id, v)), drop: (st: 'lib' | 'ver' | 'titres', id: string) => tx<any>(st, 'readwrite', o => o.delete(id), m => m.delete(id)) };
+export type Magasin = 'projects' | 'samples' | 'rec' | 'kv' | 'lib' | 'ver' | 'titres'; const RANGES = ['projects', 'lib', 'ver', 'titres'];
+/** Pour passer d'une adresse du site à l'autre (Passage.tsx) : tout lire, puis tout ranger sans jamais écraser. */
+export const brut = {
+  cles: (s: Magasin) => tx<any[]>(s, 'readonly', o => o.getAllKeys() as any, m => [...m.keys()]), lit: (s: Magasin, k: IDBValidKey) => tx<any>(s, 'readonly', o => o.get(k), m => m.get(k)),
+  async pose(s: Magasin, k: IDBValidKey, v: any) { if (s === 'rec') { await db.addRec(v); return; } if (await tx<number>(s, 'readonly', o => o.count(k), m => +m.has(k))) return; await tx<any>(s, 'readwrite', o => (RANGES.includes(s) ? o.put(v) : o.put(v, k)), m => m.set(k, v)); },
+};
