@@ -9,3 +9,5 @@ Avec l'application NewLabs, tout cela se fait d'un clic : Paramètres, « Plugin
 Les presets et les effets de tes pistes sont alors les mêmes des deux côtés.
 
 Windows 10 a besoin de WebView2, déjà présent sur Windows 11 : https://developer.microsoft.com/microsoft-edge/webview2/
+
+Vega, le chat en bas à gauche, réagit au son qui sort du plugin. Passe la souris dessus : un bouton le montre en grand, l'autre le masque.

@@ -1,6 +1,6 @@
 # Licences
 
-NewLabs (code, interface, logo) : MIT.
+NewLabs (code, interface, logo, mascotte Vega) : MIT.
 
 Boucles (des notes, pas des enregistrements), presets et styles de mastering : créés pour NewLabs, sous licence CC0 1.0.
 

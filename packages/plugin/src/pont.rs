@@ -2,7 +2,7 @@
 use crate::{modele::*, partage, rack::*}; use serde::Deserialize; use serde_json::{json, Value}; use std::sync::{atomic::{AtomicU32, Ordering::Relaxed}, Arc};
 /// Ce que le logiciel doit apprendre d'un geste fait dans la page.
 pub trait Hote { /** Numéro public et valeur normalisée. */ fn change(&self, id: u32, v: f64); fn relis(&self, s: Suite); }
-#[derive(Deserialize)] struct Demande { o: String, #[serde(default)] e: Option<Etat>, #[serde(default)] uid: Option<String>, #[serde(default)] sp: bool, #[serde(default)] x: Option<String>, /** Réglages changés un par un : numéro et valeur. */ #[serde(default)] r: Vec<(u32, f32)>, #[serde(default)] pre: Option<String>, #[serde(default)] sc: Vec<i32>, /** Date des presets déjà lus par la page. */ #[serde(default)] d: f64 }
+#[derive(Deserialize)] struct Demande { o: String, #[serde(default)] e: Option<Etat>, #[serde(default)] uid: Option<String>, #[serde(default)] sp: bool, /** Bandes du son pour la mascotte. */ #[serde(default)] ba: bool, #[serde(default)] x: Option<String>, /** Réglages changés un par un : numéro et valeur. */ #[serde(default)] r: Vec<(u32, f32)>, #[serde(default)] pre: Option<String>, #[serde(default)] sc: Vec<i32>, /** Date des presets déjà lus par la page. */ #[serde(default)] d: f64 }
 pub struct Pont { pub p: Arc<Partage>, /** Change quand le logiciel remet un projet : la page relit tout. */ pub neuf: AtomicU32, vu: AtomicU32 }
 impl Pont {
     pub fn new(p: Arc<Partage>) -> Self { Self { p, neuf: AtomicU32::new(0), vu: AtomicU32::new(0) } }
@@ -27,6 +27,6 @@ impl Pont {
     fn tic(&self, d: &Demande, h: &dyn Hote) -> Vec<Value> {
         let n = self.neuf.load(Relaxed); let mut o = vec![]; if self.vu.swap(n, Relaxed) != n { o.push(self.tout()); } let c = self.p.absorbe(); self.p.regarde(d.uid.as_deref()); if self.p.retard_change() { h.relis(Suite { noms: false, retard: true }); }
         let m = &self.p.mes; let f = |a: &AtomicU32| { let v = f32::from_bits(a.swap(0, Relaxed)); (v * 1e5).round() / 1e5 }; let s = |a: &AtomicU32| f32::from_bits(a.load(Relaxed)); let mut v = json!({ "t": "m", "c": [f(&m.cr[0]), f(&m.cr[1]), f(&m.cr[2]), f(&m.cr[3])], "s": [s(&m.sonde[0]), s(&m.sonde[1])], "j": m.joue.load(Relaxed), "b": s(&m.bpm), "k": f64::from_bits(m.temps.load(Relaxed)), "r": m.retard.load(Relaxed) });
-        if d.sp { v["sp"] = spectre(m).iter().map(|x| x.round() as i32).collect::<Vec<_>>().into(); } if !c.is_empty() { v["p"] = c.iter().map(|(r, x)| json!([numero(*r), x])).collect::<Vec<_>>().into(); } o.push(v); o
+        if d.sp || d.ba { let x = spectre(m); if d.sp { v["sp"] = x.iter().map(|x| x.round() as i32).collect::<Vec<_>>().into(); } if d.ba { v["ba"] = bandes(&x, self.p.sr()).to_vec().into(); } } if !c.is_empty() { v["p"] = c.iter().map(|(r, x)| json!([numero(*r), x])).collect::<Vec<_>>().into(); } o.push(v); o
     }
 }
