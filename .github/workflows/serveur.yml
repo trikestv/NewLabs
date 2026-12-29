@@ -40,7 +40,7 @@ jobs:
           nohup node server.js > ../sortie.log 2>&1 &
           for i in $(seq 1 60); do curl -fsSk "$U/health" >/dev/null 2>&1 && break; sleep 1; done; cat ../sortie.log 2>/dev/null || cat sortie.log
           curl -fsSk "$U/health" | tee /dev/stderr | grep -q '"ok":true'; ! curl -fsSk "$U/health" | grep -q ferme; curl -fsSk "https://$D:8443/" | grep -q '<title>NewLabs'
-          curl -svk "https://$D:8443/" 2>&1 | grep -i 'issuer:' | grep -qi pebble; test "$(curl -s -o /dev/null -w '%{http_code}' "http://$D:8443/")" = 308; test "$(curl -s -o /dev/null -w '%{http_code}' "http://$D:5002/")" = 308
+          curl -svk "https://$D:8443/" 2>&1 | grep -i 'issuer:' | grep -qi pebble; test "$(curl -s -o /dev/null -w '%{http_code}' "http://$D:8443/une-page")" = 308; curl -fsS "http://$D:8443/" | grep -q "name=\"nl-sur\" content=\"https://$D:8443\""; test "$(curl -fsSk "https://$D:8443/" | grep -c nl-sur)" = 0; test "$(curl -s -o /dev/null -w '%{http_code}' "http://$D:5002/")" = 308
       - name: Compte administrateur, sauvegarde, panne
         working-directory: nl
         run: |
