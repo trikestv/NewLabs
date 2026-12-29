@@ -1,8 +1,8 @@
-// Les effets de Vega sur la carte graphique. Toutes les coordonnées descendent (0 en haut), comme sur la page ; `F` lit une toile déjà rendue, que WebGL range à l'envers.
+// Les effets des mascottes sur la carte graphique. Toutes les coordonnées descendent (0 en haut), comme sur la page ; `F` lit une toile déjà rendue, que WebGL range à l'envers.
 const COMMUN = `
 #define F(t, p) texture(t, vec2((p).x, 1. - (p).y))
-const vec3 CY = vec3(.13, .83, .93), VI = vec3(.55, .32, 1.), RO = vec3(1., .42, .74);
-vec3 teinte(float x) { return mix(mix(CY, VI, smoothstep(0., .5, x)), RO, smoothstep(.5, 1., x)); }
+uniform vec3 T[3]; // les trois néons de la mascotte, du bas vers le haut
+vec3 teinte(float x) { return mix(mix(T[0], T[1], smoothstep(0., .5, x)), T[2], smoothstep(.5, 1., x)); }
 float hasard(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 `;
 export const SOMMETS = `#version 300 es
@@ -82,7 +82,7 @@ void main() {
   c += e + h * (.42 + m.x * .3 + m.z * .4); c += teinte(fract(d * .002 + .3)) * choc * .3;
   c = mix(c, vec3(dot(c, vec3(.3, .55, .15))) * vec3(.62, .66, .8), n.y * .8);
 #if SCENE
-  if (reflet > 0.) c = c * .62 * pow(1. - prof, 1.5) + vec3(.012, .009, .026); else c += VI * exp(-abs(uv.y - SOL) * 160.) * (.05 + m.x * .12);
+  if (reflet > 0.) c = c * .62 * pow(1. - prof, 1.5) + vec3(.012, .009, .026); else c += T[1] * exp(-abs(uv.y - SOL) * 160.) * (.05 + m.x * .12);
 #endif
   // trop de lumière : la couleur reste, seul le cœur blanchit
   float x = max(c.r, max(c.g, c.b)); if (x > 1.) c = mix(c / x, vec3(1.), smoothstep(1., 4., x) * .75);
