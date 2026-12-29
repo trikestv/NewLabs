@@ -1,5 +1,7 @@
 # NewLabs : scripts des trois publicités
 
+La deuxième campagne, six vidéos verticales en français et en anglais, est dans [campagne-2](campagne-2/README.md).
+
 Format : 1080×1920, H.264, 30 images par seconde, 31,7 s. Son à -14 LUFS, crête sous -1 dB.
 
 ## Français (publicite-francaise.mp4)
