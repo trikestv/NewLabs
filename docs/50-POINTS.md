@@ -35,8 +35,8 @@ Toute l'application a été passée au crible : le site à quatre tailles d'écr
 
 | N° | Avant | Maintenant |
 | --- | --- | --- |
-| 20 | Blanc sur violet : contraste de 4,34, puis 3,47 au survol, sous le minimum de 4,5. | Au-dessus de 4,5, et le bouton fonce au survol. |
-| 21 | L'interface existe en anglais, mais tout le monde arrivait en français. | À la première visite, elle suit la langue de l'appareil. |
+| 20 | Blanc sur violet : contraste de 4,34, sous le minimum de 4,5. | Au-dessus de 4,5. |
+| 21 | Au survol, le bouton s'éclaircissait : contraste de 3,47. | Il fonce. |
 | 22 | Même défaut avec les quatre autres couleurs. | Chaque couleur a son fond de bouton, vérifié. |
 | 23 | Menus inutilisables au clavier. | Flèches, Début, Fin, Échap, et le bouton reprend la main. |
 | 24 | Au clavier, il fallait traverser toute la navigation à chaque page. | « Aller au contenu » au premier appui sur Tab. |
@@ -80,7 +80,7 @@ Toute l'application a été passée au crible : le site à quatre tailles d'écr
 | 47 | Site installé sur l'ordinateur : un double-clic sur un projet ne l'ouvrait pas. | Il l'ouvre, et l'icône propose quatre raccourcis. |
 | 48 | Serveur : pages en gzip, réponses non compressées. | Pages en brotli, longues réponses compressées ; avec HTTPS, le navigateur n'essaie plus l'adresse non chiffrée. |
 | 49 | Application Windows et plugin : la fenêtre se rouvrait toujours à la même taille. | Chacune se rouvre comme on l'a laissée. |
-| 50 | Caresser Vega cinq fois faisait cinq fois la même chose. | À la cinquième, il est sous le charme. ❤️ |
+| 50 | L'interface existe en anglais, mais tout le monde arrivait en français. | À la première visite, elle suit la langue de l'appareil. |
 
 ## Ce qui n'a pas pu être vérifié
 

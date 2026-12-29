@@ -1,7 +1,7 @@
 // Vega, le chat du plugin : il écoute la sortie, mime la voix et suit le tempo du logiciel.
 // Deux temps à chaque image : le chat est dessiné en deux calques (ce qui est plein, ce qui brille), puis la carte graphique ajoute fumée, halo, ondes de choc, échos, rayons et particules.
 // Sans carte graphique, ou en affichage allégé, les deux calques suffisent.
-import { leger } from '../allure.ts'; import { T } from '../store.ts';
+import { leger } from '../allure.ts';
 import { son } from './pont.ts';
 import { COMPOSE, ECHO, FLOU, LUMIERE, POINTS_F, POINTS_V, SOMMETS } from './chat.glsl.ts';
 
@@ -24,13 +24,11 @@ const chemins = {
   moustaches: new Path2D('M94 174L50 184M100 183L62 200'), nez: new Path2D('M153 160H167L160 168Z'), levre: new Path2D('M138 172C146 181 156 180 160 171C164 180 174 181 182 172'), poils: new Path2D('M84 170L74 175M90 178L84 188M80 104L78 116M84 98L83 108M118 194L113 188M132 199L128 192M148 74L151 82M140 73L144 80'),
 };
 const etoile = (c: C2, x: number, y: number, r: number, a: number, creux = .34) => { c.beginPath(); for (let i = 0; i < 8; i++) { const q = i % 2 ? r * creux : r, b = a + i * PI / 4; c.lineTo(x + sin(b) * q, y - cos(b) * q); } c.closePath(); };
-/** Un cœur, la pointe en bas. */
-const coeur = (c: C2, x: number, y: number, r: number) => { c.beginPath(); c.moveTo(x, y + r); c.bezierCurveTo(x - r * 1.7, y - r * .1, x - r * .9, y - r * 1.35, x, y - r * .45); c.bezierCurveTo(x + r * .9, y - r * 1.35, x + r * 1.7, y - r * .1, x, y + r); c.closePath(); };
 /** Recopie en miroir : le chat est dessiné d'un côté, puis de l'autre. */
 const deux = (c: C2, f: (droite: 0 | 1) => void) => { f(0); c.save(); c.transform(-1, 0, 0, 1, 320, 0); f(1); c.restore(); };
 
 /** Ce que Vega ressent. */
-function humeur() { return { t: 0, ne: 0, niv: 0, vite: 0, grave: 0, graveL: 0, aigu: 0, voix: 0, voixH: 0, voixB: 0, k: 0, f: 0, ba: new Float32Array(24), temps: 0, bat: 0, hoche: 0, x: 0, y: 0, tx: 0, ty: 0, rot: 0, saut: 0, joie: 0, rouge: 0, ecl: 0, gl: 0, coup: 0, som: 0, ab: 0, abV: 0, oeil: 1, clin: 1.5, clinT: 0, ore: [0, 0], alarme: 0, /** Assez caressé, il le dit : 1 au début, 0 quand c'est fini. */ amour: 0 }; }
+function humeur() { return { t: 0, ne: 0, niv: 0, vite: 0, grave: 0, graveL: 0, aigu: 0, voix: 0, voixH: 0, voixB: 0, k: 0, f: 0, ba: new Float32Array(24), temps: 0, bat: 0, hoche: 0, x: 0, y: 0, tx: 0, ty: 0, rot: 0, saut: 0, joie: 0, rouge: 0, ecl: 0, gl: 0, coup: 0, som: 0, ab: 0, abV: 0, oeil: 1, clin: 1.5, clinT: 0, ore: [0, 0], alarme: 0 }; }
 type H = ReturnType<typeof humeur>;
 
 /** Contour d'une moitié de tête, du front au menton. Les oreilles, les joues et la mâchoire bougent. */
@@ -82,14 +80,12 @@ function brille(c: C2, h: H) {
   if (h.som >= .6 || h.joie >= .35) deux(c, d => { c.save(); if (d) c.translate(-px * 2, 0); c.globalAlpha = h.som >= .6 ? .5 + .15 * sin(h.t * 1.3) : A; c.strokeStyle = CLAIR; c.lineWidth = 6; c.stroke(h.som >= .6 ? chemins.dort : chemins.content); c.restore(); });
   else for (const d of [0, 1]) { c.save(); const mx = d ? 203 : 117; c.translate(mx, 138); c.scale(1, ouv); c.translate(-mx, -138); c.save(); if (d) c.transform(-1, 0, 0, 1, 320, 0); c.globalAlpha = A * borne((h.ne - .45) * 3) * (.1 + n * .16); c.fillStyle = iris(c, h); c.fill(chemins.oeil); c.clip(chemins.oeil); c.restore();
     c.save(); c.beginPath(); c.ellipse(mx, 134, 30, 27, 0, 0, TAU); c.clip(); const ex = (d ? 202 : 118) + h.tx * 9, ey = 135 + h.ty * 6; c.strokeStyle = '#fff'; c.lineWidth = .9; c.globalAlpha = A * .16; c.beginPath(); for (let i = 0; i < 20; i++) { const a = i * TAU / 20 + h.t * .15; c.moveTo(ex + cos(a) * 9, ey + sin(a) * 9); c.lineTo(ex + cos(a) * 20, ey + sin(a) * 16); } c.stroke();
-    c.globalAlpha = A; c.fillStyle = h.amour ? ROSE : '#fff'; if (h.amour) coeur(c, ex, ey, 11 + sin(h.t * 7) * 1.4); else etoile(c, ex, ey, 15.5 * (.52 + h.vite * .5 + h.joie * .3 + h.coup * .3), h.t * .55); c.fill(); c.restore(); c.beginPath(); c.arc((d ? 192 : 106) + h.tx * 4, 126 + h.ty * 3, 5, 0, TAU); c.fillStyle = '#fff'; c.globalAlpha = A; c.fill(); c.restore(); }
+    c.globalAlpha = A; c.fillStyle = '#fff'; etoile(c, ex, ey, 15.5 * (.52 + h.vite * .5 + h.joie * .3 + h.coup * .3), h.t * .55); c.fill(); c.restore(); c.beginPath(); c.arc((d ? 192 : 106) + h.tx * 4, 126 + h.ty * 3, 5, 0, TAU); c.fillStyle = '#fff'; c.globalAlpha = A; c.fill(); c.restore(); }
   c.translate(px * .5, py * .5); if (h.k > .03) { c.save(); largeur(c, h); gueule(c, h); c.strokeStyle = VIF; c.globalAlpha = A * borne(h.k * 3) * .9; c.lineWidth = 2.4; c.stroke(); c.restore(); } c.globalAlpha = A * .35; c.fillStyle = ROSE; c.fill(chemins.nez); c.restore();
   // les anneaux du casque : le vrai spectre, des graves aux aigus
   deux(c, d => { const s = 1 + (d ? -1 : 1) * h.tx * .09; c.save(); c.translate(58 - (d ? -1 : 1) * h.tx * 4, 130); c.scale(s, s); c.globalAlpha = 1; c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(0, 0, 32, 0, TAU); c.fill(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = A * (.8 + n * .2) + veille; c.strokeStyle = VIOLET; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 30, 0, TAU); c.stroke(); c.rotate(h.t * .5 + h.temps * .4); c.lineWidth = 2.6; for (let i = 0; i < 24; i++) { const v = h.ba[i], a = i * TAU / 24; c.strokeStyle = i < 8 ? ROSE : i < 16 ? VIOLET : CYAN; c.beginPath(); c.moveTo(cos(a) * 14, sin(a) * 14); c.lineTo(cos(a) * (15 + v * 11.5), sin(a) * (15 + v * 11.5)); c.stroke(); } c.rotate(-h.t * 1.1 - h.temps * .4); c.fillStyle = '#fff'; etoile(c, 0, 0, 8 + h.grave * 4 + h.coup * 4, 0, .42); c.fill(); c.restore(); });
   if (h.ecl > .02) { const L: [number, number, number, number, number][] = [[58, 104, 262, 104, 74]]; if (h.ecl > .5) L.push([84, 24, 58, 100, 22], [236, 24, 262, 100, 22]); if (h.ecl > .7) L.push([34, 118, -40 + random() * 20, 40 + random() * 120, 26], [286, 118, 340 + random() * 20, 40 + random() * 120, 26]); L.forEach((e, i) => { c.save(); if (!i) c.translate(0, -h.ecl * 34); eclair(c, ...e); c.globalAlpha = h.ecl * .5; c.strokeStyle = i ? ROSE : CYAN; c.lineWidth = 5; c.stroke(); c.globalAlpha = h.ecl; c.strokeStyle = '#fff'; c.lineWidth = 1.7; c.stroke(); c.restore(); }); }
   c.restore();
-  // ses mots, en néon sous le menton
-  if (h.amour) { const q = borne(h.amour * 5) * borne((1 - h.amour) * 12); c.save(); c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = "italic 800 23px 'Inter Variable', Inter, system-ui, sans-serif"; c.lineJoin = 'round'; const m = T('je t’aime', 'I love you'); c.globalAlpha = q * .55; c.strokeStyle = VIF; c.lineWidth = 5; c.strokeText(m, 160, 231); c.globalAlpha = q; c.fillStyle = '#FFE3F3'; c.fillText(m, 160, 231); c.restore(); }
   if (h.som > .6) for (let i = 0; i < 2; i++) { const p = (h.t * .18 + i / 2) % 1, x = 250 + p * 26 + sin(p * 7) * 5, y = 48 - p * 78, s = 4 + p * 5; c.globalAlpha = sin(p * PI) * .8 * doux(.6, 1, h.som); c.strokeStyle = VIOLET; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x - s, y - s); c.lineTo(x + s, y - s); c.lineTo(x - s, y + s); c.lineTo(x + s, y + s); c.stroke(); }
 }
 
@@ -99,14 +95,13 @@ const NB = 700, PAS = 8;
 
 export function vega(hote: HTMLElement, scene: boolean): Vega {
   const h = humeur(), atl = document.createElement('canvas'), ax = atl.getContext('2d')!, sobre = calme(); let ecran!: HTMLCanvasElement, gl: Moteur | null = null, sx: C2 | null = null, fini = false, minut: any = 0, anim = 0, der = 0, W = 0, H = 0, ech = 1, cx = 0, cy = 0, dpr = 1, lentes = 0, vues = 0, somme = 0, dernSon = performance.now(), dernGeste = performance.now(), dernCoup = 0, dernEcl = 0, dernGl = 0, regX = 0, regY = 0;
-  const ondes: { t: number; f: number }[] = [], P: { x: number; y: number; vx: number; vy: number; v: number; d: number; s: number; r: number; w: number; c: RVB; /** Dessine un cœur, pas une étoile. */ co?: boolean }[] = []; const buf = new Float32Array(NB * PAS), couleurs = [CYAN, VIOLET, ROSE, '#FFFFFF'].map(rvb);
+  const ondes: { t: number; f: number }[] = [], P: { x: number; y: number; vx: number; vy: number; v: number; d: number; s: number; r: number; w: number; c: RVB }[] = []; const buf = new Float32Array(NB * PAS), couleurs = [CYAN, VIOLET, ROSE, '#FFFFFF'].map(rvb);
   /** 2 : tout. 1 : sans fumée, échos ni rayons. 0 : sans carte graphique. */ let niveau = -1; const force = () => { try { const v = localStorage.getItem('nl-vega-niveau'); return v === null ? null : +v; } catch { return null; } };
   const monte = (n: number) => { gl?.fin(); gl = null; sx = null; ecran?.remove(); ecran = document.createElement('canvas'); ecran.setAttribute('aria-hidden', 'true'); if (n > 0) { gl = moteur(ecran, n, scene, force() !== null, () => { if (!fini) monte(0); }); if (!gl) { ecran = document.createElement('canvas'); ecran.setAttribute('aria-hidden', 'true'); n = 0; } } if (!gl) sx = ecran.getContext('2d'); niveau = n; hote.append(ecran); hote.dataset.niveau = String(n); vues = somme = 0; W = 0; };
   monte(force() ?? (leger() ? 1 : 2));
 
   const etincelle = (x: number, y: number, vx: number, vy: number, s: number, d: number, c?: RVB) => { if (P.length >= NB - 1) P.shift(); P.push({ x, y, vx, vy, v: 0, d, s, r: random() * PI, w: (random() - .5) * 5, c: c ?? couleurs[floor(random() * 4)] }); };
   const gerbe = (n: number, f: number, c?: RVB) => { for (let i = 0; i < n; i++) { const a = random() * TAU, v = (60 + random() * 260) * f; etincelle(CX + cos(a) * 90, CY + sin(a) * 74, cos(a) * v, sin(a) * v - 30, 3 + random() * 9, .7 + random() * 1.1, random() < .7 ? c : undefined); } };
-  const coeurs = (n: number) => { for (let i = 0; i < n; i++) { if (P.length >= NB - 1) P.shift(); const a = (random() - .5) * 2.4; P.push({ x: CX + a * 74, y: CY + 20 - random() * 60, vx: a * (30 + random() * 50), vy: -70 - random() * 90, v: -random() * .5, d: 1.6 + random() * 1.4, s: 5 + random() * 7, r: a * .25, w: -a * .12, c: rvb(random() < .6 ? VIF : ROSE), co: true }); } };
   const onde = (f: number) => { ondes.push({ t: h.t, f }); if (ondes.length > 4) ondes.shift(); };
 
   function ecoute(dt: number, n: number) {
@@ -122,7 +117,7 @@ export function vega(hote: HTMLElement, scene: boolean): Vega {
     if (db > -.05) { h.alarme = 1; if (!sobre && n - dernGl > 1400) { dernGl = n; h.gl = .55; } } h.alarme = max(0, h.alarme - dt * .8); h.rouge = vers(h.rouge, h.alarme > 0 ? 1 : 0, 9, dt);
   }
   function bouge(dt: number, n: number) {
-    h.t += dt; h.ne += dt; h.ecl = h.ecl > .02 ? h.ecl * exp(-dt * 6) : 0; h.gl = max(0, h.gl - dt * 3.2); h.coup = h.coup * exp(-dt * 7); h.joie = max(0, h.joie - dt * (h.amour ? 2.4 : 1.1)); if (h.amour) { h.amour = max(0, h.amour - dt / 3.4); if (!h.amour) delete hote.dataset.amour; } h.abV = vers(h.abV, h.ab, 8, dt);
+    h.t += dt; h.ne += dt; h.ecl = h.ecl > .02 ? h.ecl * exp(-dt * 6) : 0; h.gl = max(0, h.gl - dt * 3.2); h.coup = h.coup * exp(-dt * 7); h.joie = max(0, h.joie - dt * 1.1); h.abV = vers(h.abV, h.ab, 8, dt);
     const seul = n - dernGeste > 3500, actif = n - dernSon < 45000 || n - dernGeste < 45000; h.som = vers(h.som, actif ? 0 : 1, actif ? 9 : 1.2, dt); const reve = seul ? 1 : 0, c = son.joue ? sin(h.temps * PI) : sin(h.t * .7);
     h.tx = vers(h.tx, reve ? c * .28 * (1 - h.som) + sin(h.t * .43) * .3 * (1 - h.niv) : regX, 7, dt); h.ty = vers(h.ty, reve ? sin(h.t * .37) * .25 : regY, 7, dt); if (sobre) { h.oeil = 1; h.rot = h.x = h.y = 0; return; }
     h.hoche = vers(h.hoche, h.bat, 26, dt); h.x = vers(h.x, son.joue ? c * 5 * h.niv : 0, 10, dt); h.saut = max(0, h.saut - dt * 1.7); h.y = h.hoche * 9 + sin(h.t * 1.7) * 1.4 + h.som * 4 - sin(borne(h.saut) * PI) * 20; h.rot = vers(h.rot, (son.joue ? c * .07 * h.niv : 0) + h.tx * .05 + sin(h.t * .8) * .012 + (h.joie > .3 ? sin(h.t * 24) * .035 : 0) + h.som * .05, 14, dt);
@@ -131,7 +126,7 @@ export function vega(hote: HTMLElement, scene: boolean): Vega {
     // étincelles : le contour crache avec la voix, les aigus font de la poussière
     const deb = (h.niv > .08 ? h.vite * (scene ? 70 : 34) + h.aigu * (scene ? 60 : 24) : 0) * (niveau ? 1 : .5) * (1 - h.abV); for (let k = deb * dt; random() < k; k--) { const [a, b] = SOURCES[floor(random() * SOURCES.length)], dx = a - CX, dy = b - CY, l = hypot(dx, dy), f = 24 + random() * 90 * h.vite; etincelle(a + h.x, b + h.y, dx / l * f + (random() - .5) * 30, dy / l * f - 26 - random() * 30, 1.6 + random() * (3 + h.vite * 6), .7 + random() * 1.5); }
     if (scene && niveau && random() < dt * 9) etincelle(CX + (random() - .5) * 700, 240, (random() - .5) * 14, -16 - random() * 40, 1 + random() * 2.6, 4 + random() * 3);
-    for (let i = P.length; i--;) { const p = P[i]; p.v += dt; if (p.v < 0) continue; if (p.v > p.d) { P[i] = P[P.length - 1]; P.pop(); continue; } p.vx += sin(p.y * .03 + h.t * 1.6) * 40 * dt; p.vy += cos(p.x * .03 + h.t * 1.3) * 26 * dt; const f = exp(-dt * 1.7); p.vx *= f; p.vy *= f; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.w * dt; }
+    for (let i = P.length; i--;) { const p = P[i]; p.v += dt; if (p.v > p.d) { P[i] = P[P.length - 1]; P.pop(); continue; } p.vx += sin(p.y * .03 + h.t * 1.6) * 40 * dt; p.vy += cos(p.x * .03 + h.t * 1.3) * 26 * dt; const f = exp(-dt * 1.7); p.vx *= f; p.vy *= f; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.w * dt; }
     while (ondes.length && h.t - ondes[0].t > 1.5) ondes.shift();
   }
 
@@ -142,16 +137,15 @@ export function vega(hote: HTMLElement, scene: boolean): Vega {
   function calques() { const k = ech * dpr, l = atl.width / 2; ax.setTransform(1, 0, 0, 1, 0, 0); ax.clearRect(0, 0, atl.width, atl.height); ([plein, brille] as const).forEach((f, i) => { ax.save(); ax.beginPath(); ax.rect(i * l, 0, l, atl.height); ax.clip(); ax.setTransform(k, 0, 0, k, i * l - BOITE.x * k, -BOITE.y * k); f(ax, h); ax.restore(); }); }
   function image() {
     if (!taille()) return; calques(); const k = ech * dpr, X = (cx - (CX - BOITE.x) * ech) * dpr, Y = (cy - (CY - BOITE.y) * ech) * dpr, l = atl.width / 2;
-    if (gl) { P.forEach((p, i) => { const q = p.v / p.d, a = p.v < 0 ? 0 : min(1, p.v * 8) * (1 - q * q), o = i * PAS; buf[o] = (cx + (p.x - CX) * ech) * dpr; buf[o + 1] = (cy + (p.y - CY) * ech) * dpr; buf[o + 2] = p.s * k * 3.2; buf[o + 3] = p.co ? 1000 + p.r : p.r; buf[o + 4] = p.c[0] * a; buf[o + 5] = p.c[1] * a; buf[o + 6] = p.c[2] * a; buf[o + 7] = a; });
+    if (gl) { P.forEach((p, i) => { const q = p.v / p.d, a = min(1, p.v * 8) * (1 - q * q), o = i * PAS; buf[o] = (cx + (p.x - CX) * ech) * dpr; buf[o + 1] = (cy + (p.y - CY) * ech) * dpr; buf[o + 2] = p.s * k * 3.2; buf[o + 3] = p.r; buf[o + 4] = p.c[0] * a; buf[o + 5] = p.c[1] * a; buf[o + 6] = p.c[2] * a; buf[o + 7] = a; });
       gl.rend({ atl, boite: [X, Y, l, atl.height], c: [cx * dpr, (cy + h.y * ech * .4) * dpr, k], h, ondes: ondes.map(o => { const a = h.t - o.t; return [30 + a * 420, o.f * exp(-a * 3.4)]; }), pts: buf, n: P.length }); return; }
     const c = sx!; c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; const g = c.createRadialGradient(cx * dpr, cy * dpr, 0, cx * dpr, cy * dpr, max(ecran.width, ecran.height) * .62); g.addColorStop(0, mele('#120B2E', '#3A1A7A', h.niv * .7)); g.addColorStop(1, '#07060D'); c.fillStyle = g; c.fillRect(0, 0, ecran.width, ecran.height);
     c.globalCompositeOperation = 'lighter'; c.setTransform(k, 0, 0, k, X - BOITE.x * k, Y - BOITE.y * k); for (const o of ondes) { const a = h.t - o.t; c.beginPath(); c.arc(CX, CY, 30 + a * 420, 0, TAU); c.strokeStyle = VIOLET; c.lineWidth = 3; c.globalAlpha = borne(o.f * exp(-a * 3.4)); c.stroke(); } c.save(); place(c, h); c.strokeStyle = VIOLET; c.lineWidth = 15; c.lineJoin = 'round'; c.globalAlpha = borne(.1 + h.niv * .4 + h.coup * .3) * (1 - h.som * .8) * (1 - h.abV * .8); deux(c, d => { contour(c, h, d); c.stroke(); }); c.restore();
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.drawImage(atl, 0, 0, l, atl.height, X, Y, l, atl.height); c.globalCompositeOperation = 'lighter'; c.drawImage(atl, l, 0, l, atl.height, X, Y, l, atl.height);
-    c.setTransform(k, 0, 0, k, X - BOITE.x * k, Y - BOITE.y * k); for (const p of P) { if (p.v < 0) continue; c.globalAlpha = min(1, p.v * 8) * (1 - p.v / p.d); c.fillStyle = `rgb(${p.c.map(v => Math.round(v * 255)).join()})`; if (p.co) coeur(c, p.x, p.y, p.s); else etoile(c, p.x, p.y, p.s, p.r); c.fill(); }
+    c.setTransform(k, 0, 0, k, X - BOITE.x * k, Y - BOITE.y * k); for (const p of P) { c.globalAlpha = min(1, p.v * 8) * (1 - p.v / p.d); c.fillStyle = `rgb(${p.c.map(v => Math.round(v * 255)).join()})`; etoile(c, p.x, p.y, p.s, p.r); c.fill(); }
   }
 
-  /** Les caresses d'affilée ; à la cinquième, il est sous le charme. */ let suite = 0, dernCar = 0;
-  let dit = ''; const vif = (n: number) => n - son.q < 400 && son.pk > 1e-4 || P.length > 0 || ondes.length > 0 || h.ne < 1.2 || n - dernGeste < 1500 || h.rouge > .02 || h.joie > 0 || h.amour > 0;
+  let dit = ''; const vif = (n: number) => n - son.q < 400 && son.pk > 1e-4 || P.length > 0 || ondes.length > 0 || h.ne < 1.2 || n - dernGeste < 1500 || h.rouge > .02 || h.joie > 0;
   /** 60 images par seconde quand ça sonne, 15 au repos, 8 quand il dort : au calme, l'ordinateur se repose. */
   function tour(n: number) {
     if (fini) return; const live = vif(n), d = n - der, pas = live ? (leger() ? 30 : 14) : h.som > .9 ? 120 : 64; if (d >= pas - 2) { const dt = min(.1, d / 1000); if (live && niveau > 0 && der && d < 400) { somme += d; if (++vues >= 90) { lentes = somme / vues > (leger() ? 48 : 27) ? lentes + 1 : 0; vues = somme = 0; if (lentes >= 2 && force() === null) { lentes = 0; monte(niveau - 1); } } } der = n; ecoute(dt, n); bouge(dt, n); image(); const e = h.som > .6 ? 'dort' : h.k > .25 ? 'chante' : 'ecoute'; if (e !== dit) hote.dataset.etat = dit = e; }
@@ -161,7 +155,7 @@ export function vega(hote: HTMLElement, scene: boolean): Vega {
   const souris = (e: PointerEvent) => { dernGeste = performance.now(); const r = hote.getBoundingClientRect(); regX = borne((e.clientX - r.left - r.width / 2) / 420, -1, 1); regY = borne((e.clientY - r.top - r.height / 2) / 260, -1, 1); }; addEventListener('pointermove', souris, { passive: true });
   const ro = new ResizeObserver(() => { reveille(); }); ro.observe(hote); anim = requestAnimationFrame(tour);
   return {
-    caresse() { const n = performance.now(); suite = n - dernCar < 1600 ? suite + 1 : 1; dernCar = n; if (suite >= 5 && !h.amour) { suite = 0; h.amour = 1; hote.dataset.amour = 'oui'; if (!sobre) coeurs(scene ? 46 : 22); } dernGeste = n; h.som = 0; h.joie = 1; h.saut = sobre ? 0 : 1; if (!sobre) { h.coup = .7; onde(.8); gerbe(scene ? 90 : 46, 1); } reveille(); },
+    caresse() { dernGeste = performance.now(); h.som = 0; h.joie = 1; h.saut = sobre ? 0 : 1; if (!sobre) { h.coup = .7; onde(.8); gerbe(scene ? 90 : 46, 1); } reveille(); },
     coup(c, f = 1) { dernGeste = performance.now(); if (!sobre) { h.coup = .8 * f; h.gl = max(h.gl, .5 * f); h.ecl = f; onde(f); gerbe(floor((scene ? 120 : 54) * f), 1, c ? rvb(c) : undefined); } reveille(); },
     coupe(o) { h.ab = o ? 1 : 0; dernGeste = performance.now(); reveille(); },
     fin() { fini = true; clearTimeout(minut); cancelAnimationFrame(anim); removeEventListener('pointermove', souris); ro.disconnect(); gl?.fin(); ecran.remove(); },
