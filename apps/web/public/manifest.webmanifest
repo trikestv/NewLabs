@@ -7,8 +7,8 @@
  "scope": "./",
  "display": "standalone",
  "orientation": "any",
- "background_color": "#0E0F1A",
- "theme_color": "#0E0F1A",
+ "background_color": "#08080C",
+ "theme_color": "#08080C",
  "categories": [
   "music",
   "entertainment"
@@ -34,15 +34,73 @@
  "shortcuts": [
   {
    "name": "Studio",
-   "url": "./#studio"
+   "url": "./#studio",
+   "icons": [
+    {
+     "src": "icone-192.png",
+     "sizes": "192x192"
+    }
+   ]
   },
   {
-   "name": "Écouter",
-   "url": "./#ecouter"
+   "name": "Mes projets",
+   "url": "./#projets",
+   "icons": [
+    {
+     "src": "icone-192.png",
+     "sizes": "192x192"
+    }
+   ]
   },
   {
-   "name": "Communauté",
-   "url": "./#communaute"
+   "name": "Banque de sons",
+   "url": "./#bibliotheque",
+   "icons": [
+    {
+     "src": "icone-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  },
+  {
+   "name": "Découverte",
+   "url": "./#decouverte",
+   "icons": [
+    {
+     "src": "icone-192.png",
+     "sizes": "192x192"
+    }
+   ]
   }
- ]
+ ],
+ "id": "./",
+ "file_handlers": [
+  {
+   "action": "./#studio",
+   "accept": {
+    "application/x-newlabs": [
+     ".newlabs"
+    ],
+    "application/x-newlabs-preset": [
+     ".nlpreset"
+    ],
+    "audio/midi": [
+     ".mid",
+     ".midi"
+    ],
+    "audio/wav": [
+     ".wav"
+    ],
+    "audio/mpeg": [
+     ".mp3"
+    ],
+    "audio/flac": [
+     ".flac"
+    ]
+   }
+  }
+ ],
+ "launch_handler": {
+  "client_mode": "focus-existing"
+ }
 }

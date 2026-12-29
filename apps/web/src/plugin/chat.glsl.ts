@@ -41,9 +41,9 @@ void main() { o = vec4(F(E, v).rgb * .227 + (F(E, v + d * 1.385).rgb + F(E, v - 
 export const POINTS_V = `#version 300 es
 layout(location = 0) in vec4 p; layout(location = 1) in vec4 c; uniform vec2 R; out vec4 k; out float r;
 void main() { k = c; r = p.w; gl_Position = vec4(p.x / R.x * 2. - 1., 1. - p.y / R.y * 2., 0., 1.); gl_PointSize = p.z; }`;
-/** Une étoile à quatre branches, avec un cœur blanc. */
+/** Une étoile à quatre branches, avec un centre blanc. Au-delà de 500, `r` demande un cœur. */
 export const POINTS_F = `in vec4 k; in float r; out vec4 o;
-void main() { vec2 p = gl_PointCoord * 2. - 1.; float d = length(p); p = abs(mat2(cos(r), -sin(r), sin(r), cos(r)) * p); float e = max(0., 1. - pow(p.x + .0001, .5) - pow(p.y + .0001, .5)), g = exp(-d * d * 9.) * .7; float s = smoothstep(0., .16, e) + g * smoothstep(1., .6, d); o = vec4(k.rgb * s + vec3(e * e * 1.6) * k.a, 1.); }`;
+void main() { vec2 p = gl_PointCoord * 2. - 1.; float d = length(p); if (r > 500.) { float t = r - 1000.; vec2 q = mat2(cos(t), -sin(t), sin(t), cos(t)) * p * vec2(1.5, -1.5) + vec2(0., .12); float a = dot(q, q) - 1., f = a * a * a - q.x * q.x * q.y * q.y * q.y, b = smoothstep(.10, -.10, f); o = vec4(k.rgb * (b * .95 + exp(-d * d * 4.) * .3 * smoothstep(1., .7, d)) + vec3(.35) * b * smoothstep(.5, 0., length(p - vec2(-.25, -.28))) * k.a, 1.); return; } p = abs(mat2(cos(r), -sin(r), sin(r), cos(r)) * p); float e = max(0., 1. - pow(p.x + .0001, .5) - pow(p.y + .0001, .5)), g = exp(-d * d * 9.) * .7; float s = smoothstep(0., .16, e) + g * smoothstep(1., .6, d); o = vec4(k.rgb * s + vec3(e * e * 1.6) * k.a, 1.); }`;
 
 export const COMPOSE = `${COMMUN}${COUCHE}
 uniform sampler2D S, E, B1, B2, B3, P; uniform vec2 R; uniform vec3 C; uniform vec4 m, n; uniform vec2 ondes[4]; in vec2 v; out vec4 o;

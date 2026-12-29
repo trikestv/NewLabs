@@ -73,3 +73,8 @@ useS.subscribe((s, o) => {
 });
 joueur('studio', () => { const s = get(); if (s.playing && !s.recording) A.stopAll(); if (host.mode !== 'off' && host.marche) host.send(['preview', -1, 0, 0]); });
 if (typeof window !== 'undefined') setInterval(garde, 1000);
+
+// ── Écran ── sur un téléphone, l'écran qui s'éteint coupe la prise : il reste allumé pendant l'enregistrement et la lecture du studio
+let veille: { release: () => Promise<void> } | null = null, demande = false;
+async function ecran() { const veut = (get().recording || (get().playing && get().page === 'studio')) && !document.hidden; if (!veut) { void veille?.release().catch(() => {}); veille = null; return; } if (veille || demande || !(navigator as any).wakeLock) return; demande = true; try { const v = await (navigator as any).wakeLock.request('screen'); v.addEventListener?.('release', () => { if (veille === v) veille = null; }); veille = v; } catch { /* batterie faible, ou refusé : tant pis */ } finally { demande = false; } if (!get().recording && !get().playing) void ecran(); }
+useS.subscribe((s, o) => { if (s.recording !== o.recording || s.playing !== o.playing || s.page !== o.page) void ecran(); }); document.addEventListener('visibilitychange', () => void ecran());

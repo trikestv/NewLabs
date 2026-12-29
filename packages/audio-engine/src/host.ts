@@ -18,7 +18,7 @@ const remplit = async () => { if (direct || enCours) return; enCours = true; try
 const neuf = (): WebAssembly.Instance | WebAssembly.Module => { const i = prets.pop(); void remplit(); if (!i && !direct) throw new Error('Le moteur se prépare. Réessaie dans un instant.'); return i ?? mod; };
 await remplit(); const probe = new NLCore(neuf(), 48000);
 export const FX: FxDef[] = probe.json('fx_catalog');
-export const INST: InstCat = probe.json('inst_catalog');
+export const INST: InstCat = probe.json('inst_catalog'); for (const x of [...INST.patches, ...INST.kits]) x.fr = x.fr.replace(/'/g, '’');
 /** Fiche commune à tous les plugins VST3 : ils portent leurs propres réglages. */
 export const VST3: FxDef = { id: 'vst3', cat: 'vst', fr: 'Plugin VST3', en: 'VST3 plugin', mix: 100, ps: [] };
 /** Effets trop lents pour s'entendre en chantant, et qui ne changent pas la voix : laissés de côté en direct, gardés sur la prise. */

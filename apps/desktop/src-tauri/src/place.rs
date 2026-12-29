@@ -1,0 +1,9 @@
+//! La fenêtre se rouvre où on l'a laissée : place, taille, agrandie ou non. Si l'écran n'est plus là (portable débranché de son moniteur), l'ouverture d'origine reprend la main.
+use serde::{Deserialize, Serialize}; use std::path::PathBuf; use tauri::{Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
+#[derive(Serialize, Deserialize, Default, Clone, Copy)] struct Place { x: i32, y: i32, l: u32, h: u32, max: bool }
+fn fichier(w: &WebviewWindow) -> Option<PathBuf> { w.path().app_local_data_dir().ok().map(|d| d.join("fenetre.json")) }
+fn lis(w: &WebviewWindow) -> Option<Place> { serde_json::from_slice(&std::fs::read(fichier(w)?).ok()?).ok() }
+/// À la fermeture. Agrandie, la fenêtre garde en mémoire la taille d'avant ; réduite, rien ne change.
+pub fn note(w: &WebviewWindow) { if w.is_minimized().unwrap_or(true) { return; } let max = w.is_maximized().unwrap_or(false); let p = if max { Place { max, ..lis(w).unwrap_or_default() } } else { let (Ok(o), Ok(t)) = (w.outer_position(), w.inner_size()) else { return }; Place { x: o.x, y: o.y, l: t.width, h: t.height, max } }; if let (Some(f), Ok(x)) = (fichier(w), serde_json::to_vec(&p)) { if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); } let _ = std::fs::write(f, x); } }
+/// Au lancement. Faux si rien n'est noté, ou si le haut de la fenêtre tomberait hors des écrans branchés.
+pub fn remet(w: &WebviewWindow) -> bool { let Some(p) = lis(w) else { return false }; if p.l < 400 || p.h < 300 { return false; } let (cx, cy) = (p.x + p.l as i32 / 2, p.y + 16); let Ok(m) = w.available_monitors() else { return false }; if !m.iter().any(|m| { let (o, t) = (m.position(), m.size()); cx >= o.x && cx < o.x + t.width as i32 && cy >= o.y && cy < o.y + t.height as i32 && p.l <= t.width + 40 && p.h <= t.height + 40 }) { return false; } let _ = w.set_position(PhysicalPosition::new(p.x, p.y)); let _ = w.set_size(PhysicalSize::new(p.l, p.h)); if p.max { let _ = w.maximize(); } true }

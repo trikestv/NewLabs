@@ -10,6 +10,7 @@ Règles suivies par toute l'interface. Les valeurs sont dans `apps/web/src/style
 | `--pn` | `#111117` | `#FFFFFF` | panneaux, cartes, navigation |
 | `--hv`, `--h2`, `--kt` | gris de plus en plus clairs | | champ ou survol, appui, repère |
 | `--ac`, `--ac2`, `--acs` | violet | violet | action principale, élément actif, fond d'élément actif |
+| `--acb` | violet plus foncé | violet plus foncé | fond d'un bouton plein : le blanc s'y lit à 4,5 pour 1 au moins. Au survol, il fonce. |
 | `--cy` | cyan | cyan foncé | données : ondes, notes |
 | `--rc`, `--ok` | rouge, vert | | enregistrement et danger, réussite |
 

@@ -9,6 +9,7 @@ Studio de musique gratuit, en site web, en application Windows et en application
 - **Enregistrement** : micro en 32 bits flottants, décompte, punch in/out, boucle tracée au clic droit sur la règle, une prise par passage, montage composite, mesure de latence, récupération après plantage.
 - **S'entendre en direct** : un bouton (ou `H`) renvoie sa voix dans le casque avec les effets de la piste armée. Elle passe par une copie de la piste qui n'attend ni les autres pistes ni le master, et l'autotune y travaille sans retard (0,1 ms au lieu de 28). La prise reste sans effet. Un larsen est coupé tout seul.
 - **Édition** : plusieurs pistes ou clips choisis à la fois, couper, étirer, transposer, inverser, fondus, automation de chaque réglage, annuler/rétablir (200 étapes), **historique des versions** du projet.
+- **Projets protégés** : corbeille de trente jours, « Tout sauvegarder » dans un seul fichier, alerte si le projet est ouvert dans deux onglets ou si la mémoire de l'appareil est presque pleine, écran de secours si l'affichage plante.
 - **Banque de sons** : 3 249 vrais sons CC0 (2 549 coups, 700 boucles calées sur des mesures entières), 18 packs par style, recherche, filtres, favoris, imports et packs personnels `.nlpack`.
 - **Instruments** : 62 sons et 12 batteries échantillonnés (CC0), un **synthé réglable** (2 oscillateurs sur ondes enregistrées, sub, bruit, filtre, LFO), un **arpégiateur**, sampler, éditeur de notes, clavier MIDI USB.
 - **Moteur audio direct** (application Windows) : relié à la carte son par WASAPI, en partagé ou en exclusif, paquets de 64 à 1024 échantillons, micro suivi à l'échantillon.
@@ -38,7 +39,7 @@ Studio de musique gratuit, en site web, en application Windows et en application
 - **Mises à jour** : l'application Windows, installée ou portable, se met à jour toute seule au lancement ; sur Android, une fenêtre propose le nouveau fichier ; le serveur prend la nouvelle version après une sauvegarde.
 - **Accessibilité** : taille des pages, contraste renforcé, moins de mouvement, navigation au clavier, couleurs au choix. Français et anglais.
 
-Le détail des 50 domaines travaillés, avec ce qui manque, est dans [AMELIORATIONS.md](AMELIORATIONS.md).
+Le détail des 50 domaines travaillés, avec ce qui manque, est dans [AMELIORATIONS.md](AMELIORATIONS.md). Les 50 défauts trouvés puis corrigés dans la 4.3 sont dans [docs/50-POINTS.md](docs/50-POINTS.md).
 
 ## Pas encore fait
 
@@ -130,6 +131,9 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 
 - `App.tsx` : pages et aiguillage. `Nav.tsx` : navigation des trois tailles d'écran, page « Outils IA », tâches en cours. `Accueil.tsx` : accueil et miniature de projet. `Sons.tsx` : pages Instruments et Effets.
 - `Guide.tsx` : infobulles, visites guidées (`TOURS`, une étape = un élément, un texte, une condition), recherche rapide.
+- Textes : toujours passer par `t(fr, en)`, qui pose les espaces insécables du français ; nombres par `fmt`, `dec` ou `nb`, qui suivent la langue. La langue de départ est celle de l'appareil.
+- `Filet.tsx` : écran de secours si une page plante. `soin.ts` : écran gardé allumé pendant une prise ou la lecture.
+- Corbeille : un projet supprimé porte `jete` (la date) et `db.projects()` ne le rend plus ; `videCorbeille` l'efface après trente jours, avec les sons dont plus personne ne se sert.
 - Les règles visuelles sont dans [DESIGN.md](DESIGN.md).
 
 ## Studio
@@ -175,6 +179,7 @@ La sauvegarde utilise IndexedDB, y compris pour l'écriture continue des prises.
 - Vega : `pont.rs` envoie 24 bandes du son (`bandes`, `modele.rs`) quand la page les demande ; `chat.ts` écoute, bouge et dessine deux calques (plein, lumineux) ; `chat.glsl.ts` ajoute halo, échos, ondes de choc, fumée, rayons et reflets avec WebGL2. Trois niveaux : 2 (tout), 1 (allégé), 0 (dessin simple, sans carte graphique) ; il descend seul si l'ordinateur ne suit pas. 60 images par seconde quand ça sonne, 15 au repos, 8 quand il dort. Jamais plus de trois éclats par seconde, et rien ne saute si le système demande moins d'animations. Pour un essai : `localStorage['nl-vega-niveau']` impose un niveau.
 - Plugin et rendu : un logiciel réinitialise le plugin au début et à la fin d'un rendu, sans changer de fréquence ; `frequence` renvoie donc toujours la chaîne entière (`packages/plugin/tests/rendu.rs`).
 - Import et export de presets : `echange.ts` lit et écrit (fichier, liste, JSON d'un autre logiciel), `Echange.tsx` montre. Pour qu'un nouveau mot soit reconnu : `MOTS` pour un effet, `REGLE` pour un réglage. Un plugin VST3 n'est jamais lu depuis un fichier reçu.
+- Taille de la fenêtre : notée dans `%LOCALAPPDATA%\NewLabs\plugin\taille.txt` à la fermeture, en points et non en pixels, pour tenir d'un écran à l'autre. Celle de l'application est dans `place.rs`.
 - Presets : `commun.ts` réunit deux copies sans rien perdre (dates et suppressions), `partage.ts` les fait circuler. Fichier commun : `%APPDATA%\NewLabs\presets.json`. Compte : route `/me/presets`.
 - L'application contient le plugin et le copie dans `C:\Program Files\Common Files\VST3` (`apps/desktop/src-tauri/src/plugin.rs`), avec l'accord de Windows. Un logiciel ouvert ne gêne pas la mise à jour.
 - Essais : `cargo test` dans `packages/plugin`, `tests/e2e/plugin.spec.ts` (la page reliée au vrai plugin), `tools/essai-plugin.mjs` (sur un vrai Windows, tenu ouvert par notre hôte).
