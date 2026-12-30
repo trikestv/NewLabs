@@ -288,3 +288,6 @@ h1,.pick strong{text-wrap:balance}.page p,.modal p{text-wrap:pretty}.none>.btn{d
 /* Passage de l'ancienne adresse du site à la nouvelle */
 .passe h1{text-wrap:balance}.pasp{width:100%;height:8px;border-radius:4px;background:var(--hv);overflow:hidden}.pasp i{display:block;height:100%;border-radius:4px;background:var(--ac);transition:width .15s}
 .etp{margin:0;padding-left:20px;display:grid;gap:6px;color:var(--mut);font-size:14px;line-height:1.5}#adr form>.tip,#adr form>.dim,#adr>p{margin:0}#adr .two,#adr .btn{margin-top:4px}
+/* Synchronisation des projets : une ligne discrète, en couleur seulement quand il faut agir. */
+.syn{display:flex;align-items:center;gap:8px;margin:-8px 0 0;color:var(--mut);font-size:14px;line-height:20px}.syn svg{flex:none}.syn .lnk{flex:none}.syn.bad{color:#FFB86B}:root[data-nl=light] .syn.bad{color:#A84B00}
+.dcv{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:-8px;font-size:13px}.dcv a{color:var(--mut);text-decoration:none;padding:4px 0}.dcv a:hover{color:var(--tx);text-decoration:underline}

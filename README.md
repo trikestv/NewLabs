@@ -1,5 +1,7 @@
 # NewLabs
 
+**[Ouvrir le studio : newlabs.fr](https://newlabs.fr/)**
+
 Studio de musique gratuit, en site web, en application Windows et en application Android : enregistrer, composer, mixer, masteriser, écouter, publier. Le studio et tous ses outils IA tournent sur l'appareil. Pas de publicité, pas de mesure d'audience.
 
 **[Télécharger la dernière version, Windows et Android](https://github.com/trikestv/NewLabs/releases/latest)**
@@ -9,6 +11,7 @@ Studio de musique gratuit, en site web, en application Windows et en application
 - **Enregistrement** : micro en 32 bits flottants, décompte, punch in/out, boucle tracée au clic droit sur la règle, une prise par passage, montage composite, mesure de latence, récupération après plantage.
 - **S'entendre en direct** : un bouton (ou `H`) renvoie sa voix dans le casque avec les effets de la piste armée. Elle passe par une copie de la piste qui n'attend ni les autres pistes ni le master, et l'autotune y travaille sans retard (0,1 ms au lieu de 28). La prise reste sans effet. Un larsen est coupé tout seul.
 - **Édition** : plusieurs pistes ou clips choisis à la fois, couper, étirer, transposer, inverser, fondus, automation de chaque réglage, annuler/rétablir (200 étapes), **historique des versions** du projet.
+- **Mêmes projets partout** : avec un compte, les projets et leurs sons passent tout seuls du site à l'application Windows et à Android (`apps/web/src/synchro.ts`, `apps/server/src/miens.js`). Deux versions modifiées chacune de son côté sont gardées toutes les deux, la corbeille suit, et rien ne part sans compte ni sur un appareil où c'est coupé.
 - **Projets protégés** : corbeille de trente jours, « Tout sauvegarder » dans un seul fichier, alerte si le projet est ouvert dans deux onglets ou si la mémoire de l'appareil est presque pleine, écran de secours si l'affichage plante.
 - **Banque de sons** : 3 249 vrais sons CC0 (2 549 coups, 700 boucles calées sur des mesures entières), 18 packs par style, recherche, filtres, favoris, imports et packs personnels `.nlpack`.
 - **Instruments** : 62 sons et 12 batteries échantillonnés (CC0), un **synthé réglable** (2 oscillateurs sur ondes enregistrées, sub, bruit, filtre, LFO), un **arpégiateur**, sampler, éditeur de notes, clavier MIDI USB.

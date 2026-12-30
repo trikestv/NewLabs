@@ -44,6 +44,7 @@ Inter pour tout, JetBrains Mono pour les valeurs. Titre de page 26 à 34 px, tit
 | Platine, table de mixage | `.deck`, `.djm` (`Dj.tsx`) |
 | Fiche de morceau, de personne | `.post`, `Avatar` (`Communaute.tsx`) |
 | Connexion, porte des outils IA | `HautCompte` : le bouton en haut à droite de l’accueil, puis la photo et le nom. `Connexion`, `Porte` (`Compte.tsx`) : ce qui demande un compte le dit à sa place, sans masquer le reste |
+| Synchronisation des projets | `EtatSynchro` (`Synchro.tsx`) : une ligne grise sous le titre de « Mes projets », en orange seulement quand il faut agir |
 | Quelqu'un d'autre dans le projet | `Duo.tsx` : une couleur par personne (jamais le violet), la même partout : photo, souris, clip, piste, barre de lecture. Son geste s'écrit en bas à gauche et s'efface |
 | Mascottes du plugin | `Mascotte` (`plugin/Mascotte.tsx`) : un écran toujours sombre, dans les deux thèmes. Une seule famille : pelage sombre, contour en trois néons, casque au spectre, yeux de verre à pupille en étoile. Chaque lumière veut dire quelque chose (niveau, spectre, tempo, saturation, effets coupés) ; seul endroit, avec la galerie, où d'autres couleurs que l'accent brillent. Petits gestes toutes les 7 à 16 secondes au plus. |
 | Projet à découvrir | `.dsl` (`Decouverte.tsx`) : un par écran, ses vraies pistes dessinées |
