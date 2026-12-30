@@ -75,6 +75,8 @@ alter table posts add column apercu text not null default '';
 create table miens(user integer not null references users(id) on delete cascade, id text not null, name text not null, doc blob not null, sons text not null default '[]', octets integer not null default 0, rev integer not null, maj integer not null, jete integer, fin integer not null default 0, t integer not null, primary key(user, id));
 create table mien_sons(user integer not null references users(id) on delete cascade, sid text not null, file text not null references files(id), t integer not null, primary key(user, sid));
 create index mien_sons_file on mien_sons(file);
+`, `
+alter table offers add column fx text;
 `];
 export function open(dir) {
   fs.mkdirSync(path.join(dir, 'fichiers'), { recursive: true }); const d = new DatabaseSync(path.join(dir, 'newlabs.db')); d.exec('pragma journal_mode=wal; pragma foreign_keys=on; pragma busy_timeout=4000; pragma synchronous=normal');

@@ -168,10 +168,10 @@ Fichier écrit par `node tools/api-doc.mjs` à partir des routes du serveur. La 
 
 | Route | Compte | Rôle | Corps ou paramètres |
 | --- | --- | --- | --- |
-| `GET /offers` | non | Sons, presets, projets et services proposés. | `?kind=`, `licence`, `par`, `q`, `tri=top` |
-| `POST /offers` | oui | Propose un contenu gratuit ou un service sur demande. | `kind`, `title`, `about`, `licence`, `file`, `demo`, `cover`, `tags`, `rights: true` |
+| `GET /offers` | non | Sons, presets, projets et services proposés. | `?kind=`, `licence`, `par`, `q`, `tri=top`, `n` (200 au plus), `chaine=1` : seulement les presets prêts à essayer, avec leurs effets dans `fx` |
+| `POST /offers` | oui | Propose un contenu gratuit ou un service sur demande. | `kind`, `title`, `about`, `licence`, `file`, `demo`, `cover`, `tags`, `rights: true` ; pour un preset d’effets, `fx` (liste de `{ id, on, mix, p }`) remplace `file` |
 | `GET /offers/:id` | non | Une offre et ses avis. |  |
-| `POST /offers/:id/get` | oui | Lien de téléchargement. |  |
+| `POST /offers/:id/get` | oui | Lien de téléchargement, ou les effets d’un preset partagé. |  |
 | `POST /offers/:id/review` | oui | Donne un avis après téléchargement. | `stars` (1 à 5), `body` |
 | `DELETE /offers/:id` | oui | Supprime mon offre. |  |
 
