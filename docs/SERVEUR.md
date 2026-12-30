@@ -135,7 +135,7 @@ NewLabs ne reçoit ni mot de passe ni adresse e-mail. La connexion s'ouvre dans 
 | `node server.js maj` | sauvegarde, prend la dernière version, redémarre. Si elle ne démarre pas, l'ancienne revient avec ses données |
 | `node server.js config` | repose les questions |
 
-Dans la console d'un hébergeur, tape simplement `etat`, `admin ton_pseudo`, `sauvegarde`, `verifie`, `restaure`, `maj` ou `stop`. Le journal est dans `journal/`, un fichier par jour, quatorze jours gardés. L'onglet **Administration** de la communauté montre aussi l'état, les erreurs, le stockage, les membres, les signalements, les virements et le journal des décisions.
+Dans la console d'un hébergeur, tape simplement `etat`, `admin ton_pseudo`, `admin list` (qui est administrateur, et sa dernière visite), `sauvegarde`, `verifie`, `restaure`, `maj` ou `stop`. Le journal est dans `journal/`, un fichier par jour, quatorze jours gardés. L'onglet **Administration** de la communauté montre aussi l'état, les erreurs, le stockage, les membres, les signalements, les virements et le journal des décisions.
 
 ## `config.json`
 
@@ -156,6 +156,19 @@ Une variable d'environnement passe avant le fichier : `NEWLABS_DOMAINE`, `PORT` 
 - Nouvelle machine : installe comme au début, copie le dossier et `config.json`, puis `node server.js restaure /chemin/du/dossier`.
 
 Les migrations de la base se font seules au démarrage, chacune en une transaction (`apps/server/src/db.js`). Une base plus récente que le programme est refusée au lieu d'être abîmée.
+
+## La place sur le disque
+
+- Une mise à jour demande environ 800 Mo libres, le temps de l'installer. La version d'avant reste dans `.ancien` ; tu peux effacer ce dossier.
+- Une image PNG ou JPEG de plus de 1 Mo est convertie en WebP à l'arrivée, à 1600 px au plus, et l'original n'est pas gardé. Celles d'avant sont converties toutes seules, dans l'heure qui suit le démarrage.
+- Un compte gratuit a 2 Go. Pour en donner moins, change `espaceParCompteMo` dans `config.json` (par exemple `500`), puis redémarre. Ce qui est déjà en ligne reste.
+- `sauvegardes` garde chaque fichier une fois : compte le double de la place des membres. Copie ce dossier ailleurs, c'est là qu'il protège vraiment.
+- Quand il reste moins de 500 Mo, le serveur refuse les nouveaux fichiers, mais tout le reste marche.
+
+## Mentions légales et cookies
+
+- **Mentions légales** : Communauté, Administration, Réglages. Tu y mets l'hébergeur (l'entreprise qui te loue la machine) et un contact. Un particulier qui ne vend rien peut ne pas afficher son identité, si l'hébergeur la connaît. Dès que l'essentiel est rempli, la page et ses liens apparaissent en bas du site.
+- **Cookies** : NewLabs n'en dépose qu'un, pendant une connexion avec Google ou Discord. Cloudflare peut ajouter les siens pour protéger le site. Tous sont nécessaires, donc il n'y a pas de fenêtre « Accepter ou refuser ». Si tu ajoutes un jour une mesure d'audience ou de la publicité, il en faudra une avant de les charger, avec un bouton « Refuser » aussi visible que « Accepter ».
 
 ## Premium : payé par virement, sans frais
 

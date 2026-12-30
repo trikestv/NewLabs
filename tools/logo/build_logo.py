@@ -27,6 +27,6 @@ def ico(img, path, sizes=(32, 16, 24, 48, 64, 128, 256)):
 # Icône : même fond sombre arrondi que l'ancienne
 S = 1024; bg = Image.new('RGBA', (S * 2, S * 2), (0, 0, 0, 0)); ImageDraw.Draw(bg).rounded_rectangle((0, 0, S * 2 - 1, S * 2 - 1), radius=int(S * 2 * .22), fill=(14, 15, 26, 255)); icon = bg.resize((S, S), Image.LANCZOS); w = int(S * .80); l = logo.resize((w, w), Image.LANCZOS); icon.alpha_composite(l, ((S - w) // 2, (S - w) // 2))
 for name, s in (('32x32', 32), ('64x64', 64), ('128x128', 128), ('128x128@2x', 256), ('icon', 512)): icon.resize((s, s), Image.LANCZOS).save(f'{ICO}/{name}.png')
-ico(icon, f'{ICO}/icon.ico'); icon.save(f'{ICO}/icon.icns'); icon.resize((64, 64), Image.LANCZOS).save(f'{R}/apps/web/public/favicon.png')
+ico(icon, f'{ICO}/icon.ico'); icon.save(f'{ICO}/icon.icns'); icon.resize((32, 32), Image.LANCZOS).save(f'{R}/apps/web/public/favicon-32.png', optimize=True); icon.save(f'{R}/apps/web/public/favicon.ico', sizes=[(16, 16), (32, 32), (48, 48)])
 if __name__ == '__main__':
     al = np.array(Image.open(f'{H}/newlabs.webp').convert('RGBA'))[..., 3]; print('forme intacte :', bool(np.all(a * 255 + .51 >= al)), '| pixels pleins identiques :', bool(np.array_equal(al == 255, (A == 1))))
