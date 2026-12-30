@@ -89,6 +89,7 @@ Texte de la licence MIT, valable pour ces modèles, avec leurs mentions : « Cop
 | @breezystack/lamejs | export MP3 | LGPL-3.0 (module séparé, chargé à la demande) |
 | Mediabunny | export OGG et M4A | MPL-2.0 (module séparé, chargé à la demande) |
 | ws | liaisons directes du serveur | MIT |
+| jSquash (Jamie Sinclair), tiré de Squoosh (Google) : libwebp, MozJPEG, image-rs | conversion des images lourdes sur le serveur | Apache-2.0 (code), BSD-3-Clause (libwebp, MozJPEG), MIT ou Apache-2.0 (image-rs) |
 | @noble/ciphers, @noble/curves, @noble/hashes (Paul Miller) | canal chiffré quand le serveur n'a pas de HTTPS | MIT |
 | ONNX Runtime Web (Microsoft) | exécute le modèle de séparation | MIT |
 | Inter, JetBrains Mono | polices | SIL OFL 1.1 |
