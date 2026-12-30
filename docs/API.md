@@ -68,7 +68,7 @@ Fichier écrit par `node tools/api-doc.mjs` à partir des routes du serveur. La 
 
 | Route | Compte | Rôle | Corps ou paramètres |
 | --- | --- | --- | --- |
-| `POST /files` | oui | Envoie un fichier, en corps brut. Le type réel est lu dans son contenu ; une archive est contrôlée. | `?kind=audio\|image\|video\|fichier` |
+| `POST /files` | oui | Envoie un fichier, en corps brut. Le type réel est lu dans son contenu ; une archive est contrôlée. Une image PNG ou JPEG de plus de 1 Mo est convertie en WebP, à 1600 px au plus. | `?kind=audio\|image\|video\|fichier` |
 | `GET /files/:id` | non | Lit un fichier. S’il n’est pas public, il faut le lien signé reçu dans une réponse (`e`, `s`). Lecture partielle acceptée. |  |
 
 ## Profils
@@ -221,7 +221,7 @@ Fichier écrit par `node tools/api-doc.mjs` à partir des routes du serveur. La 
 | `DELETE /admin/erreurs` | oui | Vide la liste des erreurs. |  |
 | `POST /admin/sauvegarde` | oui | Copie la base tout de suite. |  |
 | `GET /admin/reglages` | oui | Réglages de la communauté. |  |
-| `POST /admin/reglages` | oui | Ouvre ou ferme inscriptions et publications, écrit une annonce. | `inscriptions`, `publications`, `annonce`, `annonce_en` |
+| `POST /admin/reglages` | oui | Ouvre ou ferme inscriptions et publications, écrit une annonce et les mentions légales. | `inscriptions`, `publications`, `annonce`, `annonce_en`, `mentions` (`anonyme`, `nom`, `adresse`, `contact`, `siret`, `directeur`, `hote_nom`, `hote_adresse`, `hote_tel`) |
 | `GET /admin/users` | oui | Membres. Permission `comptes`. | `?q=`, `filtre=tous\|equipe\|suspendus\|premium`, `de` |
 | `GET /admin/users/:h` | oui | Un compte. Abonnement et paiements visibles par l’administrateur seul. |  |
 | `POST /admin/users/:h` | oui | Suspend, réactive, ou change le rôle et les permissions. | `banned`, `note`, `role`, `perms[]` |

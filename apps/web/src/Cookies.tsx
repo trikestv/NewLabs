@@ -1,0 +1,28 @@
+// Confidentialité, conditions et cookies dans l'application. La page Cookies montre aussi ce qui est vraiment gardé sur cet appareil, et permet de l'effacer.
+import { useCallback, useEffect, useState } from 'react'; import { Trash2 } from 'lucide-react';
+import * as A from './store.ts'; import { put, useS, useT } from './store.ts'; import * as N from './net.ts'; import { act, api, useN } from './net.ts'; import { db, effaceTout } from './db.ts'; import { TEXTES, type Duo, type Texte } from './textes.ts';
+/** Réserves du navigateur tenues par NewLabs : sons déjà écoutés, modèles IA. La copie de l'interface suit la version. */
+const SONS = 'newlabs-sons', MODELES = 'newlabs-modeles';
+type Etat = { projets: number; octets: number; sons: number; modeles: number };
+const combien = async (k: string) => { try { return (await globalThis.caches?.has(k)) ? (await (await caches.open(k)).keys()).length : 0; } catch { return 0; } };
+const releve = async (): Promise<Etat> => ({ projets: (await db.projects().catch(() => [])).length, octets: (await navigator.storage?.estimate?.().catch(() => null))?.usage ?? 0, sons: await combien(SONS), modeles: await combien(MODELES) });
+/** Tout part de cet appareil : projets, sons, réglages, connexion, copies. Le compte en ligne n'est pas touché. */
+async function toutEffacer() {
+  if (useN.getState().me) { await api('POST', '/auth/logout', {}).catch(() => {}); N.out(); } await effaceTout(); try { localStorage.clear(); } catch { /* bloqué par le navigateur : il n'y a rien */ }
+  try { for (const k of await caches.keys()) if (k.startsWith('newlabs')) await caches.delete(k); for (const r of (await navigator.serviceWorker?.getRegistrations?.()) ?? []) await r.unregister(); } catch { /* pas de copie ici */ } history.replaceState(null, '', location.pathname); location.reload();
+}
+function SurCetAppareil() {
+  const t = useT(), me = useN(s => s.me), [x, setX] = useState<Etat | null>(null), lis = useCallback(() => void releve().then(setX), []); useEffect(lis, [lis]); if (!x) return null; const mo = (n: number) => (n / 1e6 < 10 ? (n / 1e6).toFixed(1).replace('.', t(',', '.')) : (n / 1e6).toFixed(0)) + t(' Mo', ' MB'), s = (n: number) => (n > 1 ? 's' : '');
+  const vide = (k: string, m: string) => async () => { await caches.delete(k).catch(() => {}); lis(); A.toast(m); };
+  return <section id="ici"><h2>{t('Sur cet appareil en ce moment', 'On this device right now')}</h2><div className="setl">
+    <div><span>{t('Projets', 'Projects')}<small>{x.projets ? t(`${x.projets} projet${s(x.projets)}`, `${x.projets} project${s(x.projets)}`) : t('Aucun', 'None')}</small></span>{x.projets > 0 && <button className="btn sm gh" onClick={() => A.go('projets')}>{t('Voir', 'View')}</button>}</div>
+    <div><span>{t('Connexion', 'Sign-in')}<small>{me ? '@' + me.handle : t('Pas de compte ouvert', 'No account open')}</small></span>{me && <button className="btn sm gh" onClick={() => void act(async () => { await api('POST', '/auth/logout', {}).catch(() => {}); N.out(); })}>{t('Me déconnecter', 'Sign out')}</button>}</div>
+    <div><span>{t('Sons gardés', 'Kept sounds')}<small>{x.sons ? t(`${x.sons} fichier${s(x.sons)}, pour marcher sans connexion`, `${x.sons} file${s(x.sons)}, to work offline`) : t('Aucun', 'None')}</small></span>{x.sons > 0 && <button className="btn sm gh" onClick={vide(SONS, t('Sons effacés. Ils reviendront à la prochaine écoute.', 'Sounds erased. They will come back the next time you play them.'))}><Trash2 size={15} />{t('Effacer', 'Erase')}</button>}</div>
+    <div><span>{t('Modèles IA', 'AI models')}<small>{x.modeles ? t(`${x.modeles} fichier${s(x.modeles)}`, `${x.modeles} file${s(x.modeles)}`) : t('Aucun', 'None')}</small></span>{x.modeles > 0 && <button className="btn sm gh" onClick={vide(MODELES, t('Modèles effacés.', 'Models erased.'))}><Trash2 size={15} />{t('Effacer', 'Erase')}</button>}</div>
+    <div><span>{t('Tout effacer', 'Erase everything')}<small>{x.octets ? t(`${mo(x.octets)} en tout, réglages compris`, `${mo(x.octets)} in total, settings included`) : t('Projets, sons, réglages et connexion', 'Projects, sounds, settings and sign-in')}</small></span><button className="btn sm dg" onClick={() => put({ modal: { k: 'confirm', title: t('Tout effacer de cet appareil ?', 'Erase everything from this device?'), text: (x.projets ? t(`${x.projets} projet${s(x.projets)} et leurs sons seront supprimés d’ici, sans retour possible. `, `${x.projets} project${s(x.projets)} and their sounds will be deleted from here for good. `) : '') + (me ? t('Ce qui est déjà dans ton compte y reste.', 'What is already in your account stays there.') : t('Exporte d’abord ce que tu veux garder.', 'Export what you want to keep first.')), act: t('Tout effacer', 'Erase everything'), ok: () => void toutEffacer() } })}><Trash2 size={15} />{t('Tout effacer', 'Erase everything')}</button></div>
+  </div></section>;
+}
+export function Legal({ k }: { k: Texte['k'] }) {
+  const t = useT(), en = useS(s => s.set.lang === 'en'), i = en ? 1 : 0, x = TEXTES.find(y => y.k === k)!, P = (L?: Duo[]) => L?.map((d, n) => <p key={n}>{d[i]}</p>);
+  return <main className="page txt"><h1>{x.h[i]}</h1>{P(x.p)}{x.L?.map(g => <section key={g.h[0]}><h2>{g.h[i]}</h2><ul className="gar">{g.x.map(y => <li key={y.q[0]}><b>{typeof y.n === 'string' ? <span className="mono">{y.n}</span> : y.n[i]}</b>{y.par && <span className="dim">{t('par ', 'by ') + y.par}</span>}<p>{y.q[i]}</p><small>{t('Durée : ', 'Kept: ') + y.d[i]}</small></li>)}</ul></section>)}{P(x.fin)}{k === 'cookies' && <SurCetAppareil />}{k === 'confidentialite' && <button className="btn gh" onClick={() => A.go('cookies')}>{t('Voir les cookies et ce qui est gardé ici', 'See cookies and what is kept here')}</button>}</main>;
+}
