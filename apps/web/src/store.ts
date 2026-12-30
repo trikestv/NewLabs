@@ -231,7 +231,9 @@ const keyed = (fx: FxInst[]) => { const k = get().project?.key ?? -1; if (k >= 0
 const ici = (f: FxInst) => !host.dehors || f.id !== 'vst3';
 /** Reprend les effets d'une piste d'un autre projet (plugin FL Studio). */
 export const loadPiste = (x: Piste, tid = get().track, merge = '') => editT(tid, t => { t.fx = x.fx.filter(ici).map(f => ({ ...f, p: { ...f.p }, uid: uid(), sc: -1 })); t.autos = t.autos.filter(a => !a.fx); t.pre = '*' + x.nom + ' · ' + x.projet; }, merge);
-export const presetFx = (k: string): FxInst[] | null => { if (k[0] === '*') return get().mine.find(x => x.name === k.slice(1))?.fx.filter(ici).map(f => ({ ...f, p: { ...f.p }, uid: uid(), sc: -1 })) ?? null; const p = PRESETS.find(x => x.name === k); return p ? keyed(parseChain(p.chain)) : null; };
+/** Presets de la communauté vus depuis l'ouverture : « @12 Ma voix » → ses effets. Rempli par `presetcom.ts`. */
+export const vusCom = new Map<string, FxInst[]>();
+export const presetFx = (k: string): FxInst[] | null => { if (k[0] === '@') { const f = vusCom.get(k); return f ? keyed(f.map(x => ({ ...x, p: { ...x.p }, uid: uid(), sc: -1 }))) : null; } if (k[0] === '*') return get().mine.find(x => x.name === k.slice(1))?.fx.filter(ici).map(f => ({ ...f, p: { ...f.p }, uid: uid(), sc: -1 })) ?? null; const p = PRESETS.find(x => x.name === k); return p ? keyed(parseChain(p.chain)) : null; };
 /** L'élargisseur du micro mono appartient à la prise, pas au preset : il reste quand on en change. */
 const noSt = (fx: FxInst[]) => fx.filter(f => f.id !== 'mono_st');
 const putSt = (fx: FxInst[], st: FxInst) => { let i = fx.length; while (i > 0 && ['delay', 'reverb', 'limit'].includes(fxDef(fx[i - 1].id)?.cat ?? '')) i--; fx.splice(i, 0, st); };

@@ -50,7 +50,7 @@
 
 /* preset et sa pochette */
 .prc{position:relative;height:84px;flex:none;border-radius:10px;overflow:hidden;background:#0C0B12;color:#F3F3F7;isolation:isolate}.prc .pch{position:absolute;inset:0;width:100%;height:100%;z-index:-1}.prc::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#08070DF2 0,#08070DB3 38%,transparent 78%);box-shadow:inset 0 0 0 1px #FFFFFF14;border-radius:inherit}
-.prc #chainp{position:absolute;inset:0;padding:0 72px 8px 12px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;min-width:0;border-radius:inherit}.prc #chainp:hover{background:#FFFFFF0F}.prc #chainp span{font-size:14px;font-weight:650;letter-spacing:-.01em;line-height:18px;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.prc small{font-size:11px;color:#C9C9D6;white-space:nowrap}.prc small i{font-style:normal;margin-left:6px;color:#FFC98A}
+.prc #chainp,.prc .prn{position:absolute;inset:0;padding:0 72px 8px 12px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;min-width:0;border-radius:inherit}.prc #chainp:hover{background:#FFFFFF0F}.prc #chainp span,.prc .prn span{font-size:14px;font-weight:650;letter-spacing:-.01em;line-height:18px;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.prc small{font-size:11px;color:#C9C9D6;white-space:nowrap}.prc small i{font-style:normal;margin-left:6px;color:#FFC98A}
 .prc>.ib{position:absolute;right:4px;bottom:6px;color:#F3F3F7;background:#08070D99}.prc>.ib:hover:not(:disabled){background:#2B2B37}.prc>.ib:nth-of-type(2){right:38px}
 
 @container rack (max-height:219px){.card .ctl{grid-template-rows:82px}.hero .kx{width:64px!important;height:64px!important}.c-one .hero .kx{width:72px!important;height:72px!important}.card .vz{width:168px}.card .vz.eqb{width:340px}.card .eqc .kx{width:48px!important;height:48px!important}}
@@ -61,3 +61,10 @@
 /* la même pochette, en petit, dans les listes */
 .pch[width]{border-radius:8px;flex:none;display:block;box-shadow:0 0 0 1px #FFFFFF14}
 .fxl button>.pch+span,.sugg button>.pch+span{display:grid;gap:2px}
+/* ── Presets de la communauté : fenêtre de partage, page d'un preset ── */
+.pcfx{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px}.pcfx li{display:flex;align-items:center;gap:6px;padding:4px 8px 4px 4px;border-radius:8px;background:var(--hv);font-size:12px;line-height:16px}.pcfx li.off{opacity:.5}
+.ppar{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;align-items:start}.ppar>aside{display:grid;gap:12px;min-width:0}.ppar .prc{height:148px}.ppar .prn{padding-right:12px;pointer-events:none}.ppar .prc .prn span{font-size:18px;line-height:22px}
+.ppok{display:grid;justify-items:center;text-align:center;gap:12px;padding:12px 0}.ppok>p{margin:0;max-width:52ch}.ppok>p[role]{display:flex;align-items:center;gap:8px;font-weight:650;font-size:17px}.ppok>p[role] svg{color:var(--ok)}.ppok .rowb{justify-content:center;flex-wrap:wrap}.ppok .pch{border-radius:12px}
+.pcv{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:center;margin:16px 0}.pcv .pch{width:100%;height:126px;border-radius:12px;display:block}.ofr>.pch{width:100%;height:120px;border-radius:8px;display:block}.sgrid .pch{border-radius:8px}
+@media(max-width:760px){.ppar{grid-template-columns:minmax(0,1fr);gap:16px}.ppar .prc{height:120px}.pcv{grid-template-columns:minmax(0,1fr)}}
+#prepart:nth-child(3){grid-column:1/-1}
