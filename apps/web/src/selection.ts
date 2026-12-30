@@ -63,6 +63,14 @@ export function splitAt(at: number) {
 }
 /** Décale tous les clips choisis de `d` temps par rapport à leur position de départ. */
 export function shiftClips(from: Map<string, number>, d: number, merge: string) { d = Math.max(d, -Math.min(...from.values())); A.edit(p => { const hit = new Set<Track>(); each(p, [...from.keys()], (c, t) => { c.start = from.get(c.id)! + d; if (c.kind === 'audio') hit.add(t); }); for (const t of hit) if (isAudio(t.kind)) autoCross(t, p.bpm); }, merge); }
+/** Passe les clips choisis sur la piste d'au-dessus (-1) ou d'en dessous (1). Une piste où ils n'iraient pas (des notes pour une voix, un bus) est sautée ; à plusieurs, tous bougent ou aucun. */
+export function clipsPiste(ids: string[], d: -1 | 1) {
+  const s = get(), p = s.project!, but = new Map<string, number>(); if (!ids.length || s.recording) return;
+  p.tracks.forEach((t, i) => { for (const c of t.clips) if (ids.includes(c.id)) { let j = i + d; while (p.tracks[j] && (p.tracks[j].kind === 'bus' || isAudio(p.tracks[j].kind) !== (c.kind === 'audio'))) j += d; if (p.tracks[j]) but.set(c.id, p.tracks[j].id); } });
+  if (but.size < ids.length) return A.toast(d < 0 ? T('Aucune piste au-dessus ne peut recevoir ce clip.', 'No track above can take this clip.') : T('Aucune piste en dessous ne peut recevoir ce clip.', 'No track below can take this clip.'));
+  A.edit(q => { const vus = new Set<Track>(), L = q.tracks.flatMap(t => t.clips.filter(c => but.has(c.id)).map(c => ({ c, t }))); for (const { c, t } of L) { t.clips = t.clips.filter(x => x.id !== c.id); A.tr(q, but.get(c.id)!)!.clips.push(c); vus.add(t); vus.add(A.tr(q, but.get(c.id)!)!); } for (const t of vus) if (isAudio(t.kind)) autoCross(t, q.bpm); });
+  const to = but.get(s.clip!); if (to) { put({ track: to }); requestAnimationFrame(() => document.querySelector(`.clip[data-cid="${CSS.escape(s.clip!)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })); }
+}
 let board: { c: Clip; tid: number; d: number }[] = [];
 export const hasCopy = () => board.length > 0;
 export function copyClips() { const s = get(), ids = clipsOf(s), L = s.project!.tracks.flatMap(t => t.clips.filter(c => ids.includes(c.id)).map(c => ({ c, tid: t.id, d: c.start }))); if (!L.length) return; const a = Math.min(...L.map(x => x.d)); board = L.map(x => ({ ...x, d: x.d - a })); A.toast(L.length > 1 ? T(`${L.length} clips copiés.`, `${L.length} clips copied.`) : T('Clip copié.', 'Clip copied.')); }
