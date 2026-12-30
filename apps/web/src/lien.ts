@@ -1,9 +1,13 @@
 // Le fil entre l'application et son serveur. En HTTPS, les appels partent tels quels. En « http:// », ils passent par le canal chiffré (enveloppe.ts), y compris le direct.
 import { AutreServeur, Canal } from './enveloppe.ts'; import { db } from './db.ts'; import { CLE } from './config.ts';
-/** Cette machine : rien ne passe par un réseau, le canal ne servirait à rien. */
-export const clair = (u: string) => /^http:/.test(u) && !/^http:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\])(:|\/|$)/.test(u);
+/** En « http:// », hors de cette machine (là, rien ne passe par un réseau). */
+const nu = (u: string) => /^http:/.test(u) && !/^http:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\])(:|\/|$)/.test(u);
+/** Adresses en « https:// » dont le serveur dit « ferme » : un relais (Cloudflare) porte la page, mais lui parle en clair. Le canal protège cette fin de trajet. */
+export const relais = new Set<string>();
+/** Faut-il passer par le canal chiffré ? */
+export const clair = (u: string) => nu(u) || relais.has(u);
 /** Dans l'exe, une page sûre n'a pas le droit d'appeler du « http:// » : le programme Windows porte les demandes (reseau.rs). Android l'autorise pour ce serveur seulement. */
-export const passage = (u: string): string => { const f = (window as any).__TAURI__?.core?.convertFileSrc; if (!clair(u) || !f) return u; try { return String(f('', 'reseau')).replace(/\/+$/, ''); } catch { return u; } };
+export const passage = (u: string): string => { const f = (window as any).__TAURI__?.core?.convertFileSrc; if (!nu(u) || !f) return u; try { return String(f('', 'reseau')).replace(/\/+$/, ''); } catch { return u; } };
 let canaux = new Map<string, Promise<Canal>>(); /** Le serveur n'a plus la clé qu'on lui connaissait : réinstallé, ou quelqu'un se fait passer pour lui. */ export const change = new Set<string>();
 const attends = (ms: number, s?: AbortSignal) => { const c = new AbortController(), h = setTimeout(() => c.abort(), ms); s?.addEventListener('abort', () => c.abort()); return { signal: c.signal, fin: () => clearTimeout(h) }; };
 const ouvre = async (u: string): Promise<Canal> => {

@@ -52,6 +52,18 @@ Fichier écrit par `node tools/api-doc.mjs` à partir des routes du serveur. La 
 | `POST /me/epingle` | oui | Épingle un de mes morceaux en haut de mon profil. Droit `epingle`. | `post` (ou `null` pour retirer) |
 | `DELETE /me` | oui | Supprime le compte, ses contenus et ses fichiers, et arrête l’abonnement. | `pass` |
 
+## Mes projets
+
+| Route | Compte | Rôle | Corps ou paramètres |
+| --- | --- | --- | --- |
+| `GET /me/projets` | oui | Mes projets synchronisés, sans leur contenu : `L[] { id, name, rev, maj, jete, fin }`, place prise et place permise, en octets. `jete` : date de mise à la corbeille. `fin` : effacé pour de bon. |  |
+| `GET /me/projets/:id` | oui | Un de mes projets, en entier. |  |
+| `PUT /me/projets/:id` | oui | Enregistre un projet. Refusé (`ok: false`) si un autre appareil a écrit entre-temps : relire, décider, renvoyer. `manque` : les sons cités que le compte n’a pas. | `rev` dernier numéro connu (0 : nouveau), `doc` le projet, 12 Mo au plus, `jete` date de mise à la corbeille |
+| `DELETE /me/projets/:id` | oui | Efface un projet pour de bon, avec les sons qui ne servent qu’à lui. Les autres appareils l’effacent aussi. | `?rev=` dernier numéro connu |
+| `POST /me/sons/manque` | oui | Parmi ces sons, ceux que le compte n’a pas encore. | `ids[]` |
+| `POST /me/sons/liens` | oui | Liens de lecture de mes sons, valables au moins six heures. | `ids[]` |
+| `PUT /me/sons/:sid` | oui | Range un son déjà envoyé (`POST /files?kind=audio&pour=projets`) sous son nom dans mes projets. | `file` identifiant du fichier |
+
 ## Fichiers
 
 | Route | Compte | Rôle | Corps ou paramètres |

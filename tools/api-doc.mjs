@@ -2,7 +2,7 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { start } from '../apps/server/src/main.js'; import { DOC } from '../apps/server/src/doc.js';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nl-')), S = await start({ dir, port: 0, host: '127.0.0.1', quiet: true }), R = S.api.routes; await S.close(); fs.rmSync(dir, { recursive: true, force: true });
 const oubli = R.filter(r => !DOC[r]), trop = Object.keys(DOC).filter(k => !R.includes(k)); if (oubli.length || trop.length) { console.error('Sans description :', oubli, 'En trop :', trop); process.exit(1); }
-const G = {}; for (const r of R) (G[DOC[r][0]] ??= []).push(r); const O = ['Service', 'Comptes', 'Mon compte', 'Fichiers', 'Profils', 'Publications', 'Playlists', 'Messages', 'Notifications', 'Groupes', 'Défis', 'Projets en ligne', 'Partage', 'Premium', 'Modération', 'Administration'];
+const G = {}; for (const r of R) (G[DOC[r][0]] ??= []).push(r); /* un groupe oublié disparaîtrait du document sans rien dire */ queueMicrotask(() => { const x = Object.keys(G).filter(k => !O.includes(k)); if (x.length) { console.error('Groupe à ajouter dans l’ordre :', x); process.exit(1); } }); const O = ['Service', 'Comptes', 'Mon compte', 'Mes projets', 'Fichiers', 'Profils', 'Publications', 'Playlists', 'Messages', 'Notifications', 'Groupes', 'Défis', 'Projets en ligne', 'Partage', 'Premium', 'Modération', 'Administration'];
 const T = `# API NewLabs, version 1
 
 Fichier écrit par \`node tools/api-doc.mjs\` à partir des routes du serveur. La même description existe au format OpenAPI : \`GET /api/v1/openapi.json\`.

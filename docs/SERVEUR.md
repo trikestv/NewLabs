@@ -37,6 +37,14 @@ Une adresse comme `http://193.160.130.52:1506` suffit. L'application et le serve
 
 Sans HTTPS, tous les navigateurs bloquent le micro sur le site. Les applications, elles, enregistrent toujours. Le HTTPS ouvre aussi « Continuer avec Google » ou Discord, et retire la mention « Non sécurisé ».
 
+### Avec Cloudflare et ton nom de domaine (le cas de newlabs.fr)
+
+Rien à faire dans NewLabs. Cloudflare donne le HTTPS aux visiteurs et parle au serveur en `http://` : le site le voit et fait passer les comptes, les messages et les projets par le canal chiffré, jusqu'au serveur. Le micro, Découverte et la communauté marchent. L'adresse de chaque visiteur est lue dans l'en-tête de Cloudflare, et seulement si la demande vient bien de lui : les limites contre les abus restent par personne.
+
+Dans Cloudflare : **SSL/TLS** sur « Flexible » tant que le serveur n'a pas de certificat, **Always Use HTTPS** activé, et n'active pas « Rocket Loader », qui retarde le studio. Un fichier envoyé par le site ne peut pas dépasser 100 Mo avec l'offre gratuite de Cloudflare ; les applications, qui vont droit au serveur, n'ont pas cette limite.
+
+L'adresse officielle est la ligne `site` de `newlabs.config.json`, lue à la compilation. Elle sert aussi à renvoyer vers elle le micro bloqué de l'adresse en chiffres, et `www.` vers la version sans `www.`.
+
 ### Depuis le site, en deux minutes
 
 1. Sur [duckdns.org](https://www.duckdns.org), gratuit, connecte-toi et ajoute un nom (« add domain »). Ne touche ni à l'adresse IP, ni au port.
