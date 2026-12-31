@@ -5,7 +5,7 @@ export type Lu = { name: string; fx: FxInst[]; /** ce qui n'a pas été compris,
 type Fiche = { name: string; fx: FxInst[] }; const MAX = { octets: 2e6, presets: 200, fx: 40, non: 12 };
 
 /** Texte d'un fichier .nlpreset. Tous les réglages sont écrits : le son ne bouge pas si une valeur par défaut change un jour. Un plugin VST3 reste sur l'ordinateur où il est installé. */
-export const ecrisPresets = (L: Fiche[]) => JSON.stringify({ newlabs: 'presets', v: 1, presets: L.map(m => ({ name: m.name, fx: m.fx.filter(f => f.id !== 'vst3' && fxDef(f.id)).map(f => ({ id: f.id, on: f.on, mix: f.mix, p: Object.fromEntries(fxDef(f.id)!.ps.map(r => [r.k, f.p[r.k] ?? r.def])) })) })) }, null, 1) + '\n';
+export const ecrisPresets = (L: Fiche[]) => JSON.stringify({ newlabs: 'presets', v: 1, presets: L.map(m => ({ name: m.name, fx: m.fx.filter(f => f.id !== 'vst3' && fxDef(f.id)).map(f => ({ id: f.id, on: f.on, mix: f.mix, p: Object.fromEntries(fxDef(f.id)!.ps.filter(r => r.t !== 6 && !(f.id === 'sibil' && (r.k === 'ab' || r.k === 'listen'))).map(r => [r.k, f.p[r.k] ?? r.def])) })) })) }, null, 1) + '\n';
 
 const borne = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), neuf = (id: string): FxInst => ({ uid: uid(), id, on: true, mix: fxDef(id)!.mix, sc: -1, p: {} });
 const joli = (x: unknown) => (typeof x === 'string' ? x : '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);

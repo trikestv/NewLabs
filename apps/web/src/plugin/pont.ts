@@ -31,13 +31,16 @@ export let retard = 0;
 window.nlRecoit = L => { for (const m of L) {
   if (m.t === 'etat') { host.srDehors = m.sr || 48000; montre(projet(m.e), true); }
   else if (m.t === 'presets') { vuP = m.d; presets?.(m.x ?? null); presets = null; } else if (m.t === 'presets_ok') { vuP = m.d; ok?.(); ok = souci = null; } else if (m.t === 'souci') { souci?.(m.m); ok = souci = null; }
-  else if (m.t === 'm') { if (m.p) automate(m.p); const [a, b, c, d] = m.c, nv = Math.max(a, b, c, d); calme = nv > 1e-4 ? 0 : calme + 1; const live = m.j || calme < 12; retard = m.r; if (get().playing !== live) put({ playing: live }); if (get().project && Math.abs(get().project!.bpm - m.b) > 0.01) put({ project: { ...get().project!, bpm: m.b } });
+  else if (m.t === 'm') { if (m.ca) oreille?.(seize(m.ca)); if (m.p) automate(m.p); const [a, b, c, d] = m.c, nv = Math.max(a, b, c, d); calme = nv > 1e-4 ? 0 : calme + 1; const live = m.j || calme < 12; retard = m.r; if (get().playing !== live) put({ playing: live }); if (get().project && Math.abs(get().project!.bpm - m.b) > 0.01) put({ project: { ...get().project!, bpm: m.b } });
     son.pk = Math.max(c, d); son.beat = m.k; son.bpm = m.b; son.joue = m.j; son.q = performance.now(); if (m.ba) for (let i = 0; i < 24; i++) son.ba[i] = m.ba[i] / 99;
     host.mesure({ b: m.k, roll: m.j ? 1 : 0, tracks: new Map([[MOI, [c, d]], [COTE, [a, b]]]), pa: m.s[0], pb: m.s[1], ...(m.sp && { sp: Float32Array.from(m.sp) }) }); }
 } };
 /** Le son vu par la mascotte : crête de sortie, 24 bandes de 0 à 1, position dans le morceau. `q` : heure de la mesure. */
 export const son = { pk: 0, ba: new Float32Array(24), beat: 0, bpm: 120, joue: false, q: 0 }, veut = { ba: false };
-let tour = 0; export const tic = () => { if (document.hidden) return; const u = get().focusFx, f = get().project?.tracks[1]?.fx.find(x => x.uid === u); dis({ o: 'tic', uid: u, sp: !!f && SPECTRE.has(f.id), ...(veut.ba && { ba: true }) }); if (++tour % 90 === 0) void relisSiChange?.(); };
+/** Calibration : le son qui entre sur la piste, tel quel. Il arrive avec les mesures, trente fois par seconde. */
+let oreille: ((x: Float32Array) => void) | null = null; export const capte = (cb: (x: Float32Array) => void) => { oreille = cb; return () => { if (oreille === cb) oreille = null; }; };
+const seize = (s: string) => { const b = atob(s), o = new Float32Array(b.length >> 1); for (let i = 0; i < o.length; i++) { const v = b.charCodeAt(2 * i) | (b.charCodeAt(2 * i + 1) << 8); o[i] = (v > 32767 ? v - 65536 : v) / 32767; } return o; };
+let tour = 0; export const tic = () => { if (document.hidden) return; const u = get().focusFx, f = get().project?.tracks[1]?.fx.find(x => x.uid === u); dis({ o: 'tic', uid: u, sp: !!f && SPECTRE.has(f.id), ...(veut.ba && { ba: true }), ...(oreille && { ca: true }) }); if (++tour % 90 === 0) void relisSiChange?.(); };
 let relisSiChange: (() => void) | null = null; export const surveille = (f: () => void) => { relisSiChange = f; };
 /** Le fichier des presets, partagé avec l'application. */
 export const lit = () => new Promise<string | null>(r => { const t = setTimeout(() => { presets = null; r(null); }, 1200); presets = x => { clearTimeout(t); r(x); }; dis({ o: 'presets', d: vuP }); });

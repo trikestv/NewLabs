@@ -195,6 +195,7 @@ export const SUGGEST: Record<string, string[]> = { voice: ['Rap lead', 'Trap mé
 export type FxSet = { name: string; en: string; mix: number; p: Record<string, number> };
 const R: Record<string, string[]> = {
   antifb: ['Discret|Subtle|sens=35,depth=15,q=35', 'Voix sur scène|Live vocal|sens=60,depth=24,q=25,hold=6', 'Urgence|Emergency|sens=90,depth=42,q=10,hold=10'],
+  sibil: ['Discret|Subtle|amt=30', 'Naturel|Natural|amt=50', 'Appuyé|Firm|amt=75', 'Très strident|Very harsh|amt=100'],
   deesser: ['Voix grave|Low voice|freq=5000,thr=-32,red=8', 'Voix aiguë|High voice|freq=7500,thr=-34,red=9', 'Très sifflant|Very harsh|freq=6200,thr=-42,red=16', 'Charleys|Hi-hats|freq=8500,thr=-30,red=6'],
   gate: ['Voix douce|Gentle vocal|thr=-52,red=20,att=2,hold=120,rel=250', 'Voix serrée|Tight vocal|thr=-42,red=60,att=0.5,hold=50,rel=90', 'Batterie|Drums|thr=-32,red=50,att=0.1,hold=40,rel=120', 'Guitare saturée|High-gain guitar|thr=-46,red=70,att=0.3,hold=30,rel=60'],
   denoise: ['Léger souffle|Light hiss|red=8,sens=40', 'Chambre|Bedroom|red=15,sens=50', 'Ventilateur|Fan noise|red=24,sens=60,speed=30', 'Rue|Street|red=30,sens=70,speed=75'],

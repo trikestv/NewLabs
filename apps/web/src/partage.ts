@@ -6,10 +6,10 @@ type Lieu = { lit: () => Promise<string | null>; ecrit: (x: string) => Promise<v
 let fichier: Lieu | null = null;
 export const surFichier = (l: Lieu) => { fichier = l; };
 /** Montre ce que contient le document, sans le prendre pour un geste de l'utilisateur. */
-function montre() { recu = true; put({ mine: doc.mine, sets: doc.sets, pistes: doc.pistes }); recu = false; if (!host.dehors) for (const [k, v] of [['commun', doc], ['presets', doc.mine], ['fxsets', doc.sets]] as const) void db.set(k, v).catch(() => {}); }
+function montre() { recu = true; put({ mine: doc.mine, sets: doc.sets, pistes: doc.pistes, voix: doc.voix }); recu = false; if (!host.dehors) for (const [k, v] of [['commun', doc], ['presets', doc.mine], ['fxsets', doc.sets]] as const) void db.set(k, v).catch(() => {}); }
 const range = (n: Commun) => { const a = JSON.stringify(doc), b = JSON.stringify(n); doc = n; if (a !== b) montre(); return a !== b; };
 /** Reçoit un document venu d'ailleurs. Vrai si l'autre côté n'a pas tout ce qu'on a ici. */
-export function recoit(x: string | null) { const o = lis(x); if (!o) return doc.mine.length + Object.keys(doc.sets).length + doc.pistes.length > 0; range(fusion(doc, o)); return JSON.stringify(fusion(o, doc)) !== JSON.stringify(o); }
+export function recoit(x: string | null) { const o = lis(x); if (!o) return doc.mine.length + Object.keys(doc.sets).length + doc.pistes.length + doc.voix.length > 0; range(fusion(doc, o)); return JSON.stringify(fusion(o, doc)) !== JSON.stringify(o); }
 
 // Fichier : on relit toujours juste avant d'écrire, l'application et le plugin peuvent être ouverts ensemble.
 let tf: any = 0, tc: any = 0; const texte = () => JSON.stringify(doc);
@@ -34,7 +34,7 @@ export async function initPartage() {
   if (!host.dehors) { const [c, mine, sets] = await Promise.all(['commun', 'presets', 'fxsets'].map(x => db.get(x).catch(() => null))); doc = releve(lis(c ? JSON.stringify(c) : '') ?? vide(), mine ?? [], sets ?? {}, Date.now()); montre(); }
   pret = true; await relis();
   useS.subscribe((s, p) => {
-    if (recu || !pret) return; if (s.mine !== p.mine || s.sets !== p.sets) { const n = releve(doc, s.mine, s.sets, Date.now()); if (n !== doc) { doc = n; montre(); change(); } }
+    if (recu || !pret) return; if (s.mine !== p.mine || s.sets !== p.sets || s.voix !== p.voix) { const n = releve(doc, s.mine, s.sets, Date.now(), s.voix); if (n !== doc) { doc = n; montre(); change(); } }
     if (!host.dehors && (s.set.lang !== p.set.lang || s.set.theme !== p.set.theme || s.set.accent !== p.set.accent)) { doc = { ...doc, pref: pref(Date.now()) }; montre(); change(); }
     if (!host.dehors && s.saved === 'saved' && p.saved !== 'saved' && s.project) { const n = notePistes(doc, s.project, 'Master', Date.now()); if (n !== doc) { doc = n; montre(); change(); } }
   });
