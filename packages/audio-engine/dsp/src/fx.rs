@@ -19,6 +19,7 @@ pub trait Fx {
 }
 type Bx = Box<dyn Fx>;
 #[path = "neo.rs"] mod neo;
+#[path = "sibil.rs"] mod sibil;
 
 #[derive(Clone, Copy)]
 pub struct P { pub k: &'static str, pub fr: &'static str, pub en: &'static str, pub min: f32, pub max: f32, pub def: f32, pub unit: &'static str, pub t: u8 }
@@ -631,6 +632,7 @@ fn build() -> Vec<Def> {
 
     add("antifb", "clean", "Anti-larsen", "Feedback killer", 100.0, vec![p("sens", "Sensibilité", "Sensitivity", 0.0, 100.0, 50.0, "%", LIN), p("depth", "Profondeur", "Depth", 6.0, 48.0, 24.0, "dB", LIN), p("q", "Finesse", "Notch Q", 5.0, 60.0, 20.0, "", LOG), p("hold", "Maintien", "Hold", 0.5, 20.0, 4.0, "s", LOG)], |_| Box::new(AntiFb::new()));
     add("deesser", "clean", "DeEsser", "De-esser", 100.0, vec![p("freq", "Fréquence", "Frequency", 3000.0, 10000.0, 6000.0, "Hz", LOG), p("thr", "Seuil", "Threshold", -60.0, 0.0, -32.0, "dB", LIN), p("red", "Réduction", "Reduction", 0.0, 24.0, 10.0, "dB", LIN), tog("listen", "Écoute de la bande", "Listen", 0.0)], |_| Box::new(DeEss { f: 6000.0, thr: -32.0, red: 10.0, listen: false, bp: Default::default(), env: Env::default(), g: 0.0 }));
+    add("sibil", "clean", "DeEsser sur mesure", "Tailored de-esser", 100.0, sibil::reglages(), |_| Box::new(sibil::Sibil::new()));
     add("gate", "clean", "Noise Gate", "Noise gate", 100.0, vec![p("thr", "Seuil", "Threshold", -80.0, 0.0, -45.0, "dB", LIN), p("red", "Réduction", "Reduction", 0.0, 80.0, 60.0, "dB", LIN), p("att", "Attaque", "Attack", 0.1, 50.0, 1.0, "ms", LOG), p("hold", "Maintien", "Hold", 0.0, 500.0, 60.0, "ms", LIN), p("rel", "Relâchement", "Release", 5.0, 1000.0, 120.0, "ms", LOG)], |_| Box::new(Gate { thr: -45.0, red: 60.0, a: 1.0, h: 60.0, r: 120.0, env: Env::default(), hold: 0.0, g: 0.0 }));
     add("denoise", "clean", "Débruiteur", "Denoiser", 100.0, vec![p("red", "Réduction", "Reduction", 0.0, 40.0, 18.0, "dB", LIN), p("sens", "Sensibilité", "Sensitivity", 0.0, 100.0, 50.0, "%", LIN), p("speed", "Adaptation", "Adaptation", 0.0, 100.0, 50.0, "%", LIN)], |_| Box::new(Denoise::new()));
 
