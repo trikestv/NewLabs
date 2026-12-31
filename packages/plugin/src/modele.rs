@@ -9,8 +9,10 @@ impl Default for Etat { fn default() -> Self { Self { fx: vec![], pre: None, dos
 #[derive(Clone, Copy, Debug)] pub struct Borne { pub min: f32, pub max: f32, pub def: f32, pub t: u8 }
 impl Borne {
     pub fn vers(&self, v: f32) -> f64 { let v = v.clamp(self.min, self.max); if self.max <= self.min { return 0.0; } (if self.t == 1 && self.min > 0.0 { (v / self.min).ln() / (self.max / self.min).ln() } else { (v - self.min) / (self.max - self.min) }) as f64 }
-    pub fn de(&self, n: f64) -> f32 { let n = n.clamp(0.0, 1.0) as f32; let v = if self.t == 1 && self.min > 0.0 { self.min * (self.max / self.min).powf(n) } else { self.min + (self.max - self.min) * n }; if self.t >= 2 { v.round() } else { v } }
-    pub fn crans(&self) -> i32 { if self.t >= 2 { (self.max - self.min).round() as i32 } else { 0 } }
+    pub fn de(&self, n: f64) -> f32 { let n = n.clamp(0.0, 1.0) as f32; let v = if self.t == 1 && self.min > 0.0 { self.min * (self.max / self.min).powf(n) } else { self.min + (self.max - self.min) * n }; if self.t >= 2 && !self.cache() { v.round() } else { v } }
+    /// Réglage que seule la page écrit (le profil de voix) : le logiciel ne le montre pas et n'y touche pas.
+    pub fn cache(&self) -> bool { self.t == 6 }
+    pub fn crans(&self) -> i32 { if self.t >= 2 && !self.cache() { (self.max - self.min).round() as i32 } else { 0 } }
 }
 pub const PC: Borne = Borne { min: 0.0, max: 100.0, def: 100.0, t: 0 }; pub const DB: Borne = Borne { min: -24.0, max: 24.0, def: 0.0, t: 0 }; pub const TOUT: Borne = Borne { min: 0.0, max: 1.0, def: 0.0, t: 3 };
 /// Le retard, les noms ou les valeurs ont changé d'un coup : le logiciel doit relire.
